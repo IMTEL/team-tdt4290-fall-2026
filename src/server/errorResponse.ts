@@ -1,3 +1,6 @@
+import { MongoNetworkError, MongoServerSelectionError } from 'mongodb';
+
+import { DatabaseConfigError, TooLargeError } from './dao/errors';
 import { RagdollError, type RagdollErrorKind } from './ragdoll';
 
 // What the browser gets for each RAGdoll failure. Never RAGdoll's own message.
@@ -27,6 +30,24 @@ export function ragdollErrorResponse(error: unknown): Response {
       ? errorResponses[error.kind]
       : { status: 500, error: 'Internal server error' };
   return Response.json({ error: message }, { status });
+}
+
+/**
+ * Turns an error from our own database (a DAO) into a safe response for the browser, and logs it.
+ * Never the database's own message.
+ */
+export function databaseErrorResponse(error: unknown): Response {
+  if (error instanceof TooLargeError) {
+    return Response.json({ error: 'Too large' }, { status: 413 });
+  }
+  console.error('Database error:', error);
+  if (error instanceof DatabaseConfigError) {
+    return Response.json({ error: errorResponses.config.error }, { status: 500 });
+  }
+  if (error instanceof MongoServerSelectionError || error instanceof MongoNetworkError) {
+    return Response.json({ error: 'Database unavailable' }, { status: 503 });
+  }
+  return Response.json({ error: 'Internal server error' }, { status: 500 });
 }
 
 /** The response when only the agent's owner may do this, e.g. `notOwnerResponse('delete the agent')`. */

@@ -58,6 +58,8 @@ export default defineConfig({
         KEYCLOAK_CLIENT_SECRET: 'mock-client-secret',
         KEYCLOAK_ISSUER: `${mockUrl}/realms/ragdoll`,
         IDUN_API_KEY: 'mock-idun-key',
+        // The app's own data (templates, profiles, settings) in the server's memory, not MongoDB.
+        DATABASE_SYSTEM: 'memory',
       },
     },
   ],

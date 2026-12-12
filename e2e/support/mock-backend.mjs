@@ -4,6 +4,8 @@
 // Keycloak: just enough OpenID Connect for NextAuth's Keycloak provider. There is no login form:
 // every visit to the authorize endpoint logs in a brand-new user, so each test starts with no
 // agents, templates or profiles, and tests running in parallel never see each other's data.
+// (Templates, profiles and settings are in the app's own database: the in-memory DAOs, keyed by
+// that same new user.)
 //
 // RAGdoll: the endpoints src/server/ragdoll.ts calls, with the same request and response shapes.
 // Like the real RAGdoll it takes Keycloak's ID token as the Bearer token on every request, and
@@ -143,7 +145,7 @@ const users = new Map();
 
 function dataFor(sub) {
   if (!users.has(sub)) {
-    users.set(sub, { agents: [], templates: [], profiles: [], settings: {} });
+    users.set(sub, { agents: [] });
   }
   return users.get(sub);
 }
@@ -372,46 +374,6 @@ async function handle(req, res) {
       data.agents.splice(index, 1);
       return send(res, 200, null);
     }
-  }
-
-  // Templates and profiles: the same create/read/update/delete shape.
-
-  for (const [prefix, key] of [
-    ['/templates', 'templates'],
-    ['/profiles', 'profiles'],
-  ]) {
-    if (path === prefix && method === 'GET') {
-      const type = url.searchParams.get('type');
-      const items = type ? data[key].filter((item) => item.type === type) : data[key];
-      return send(res, 200, [...items].reverse()); // newest first
-    }
-    if (path === prefix && method === 'POST') {
-      const item = { ...(await readBody(req)), id: objectId() };
-      data[key].push(item);
-      return send(res, 200, item);
-    }
-    const match = path.match(new RegExp(`^${prefix}/([^/]+)$`));
-    if (match) {
-      const id = decodeURIComponent(match[1]);
-      const index = data[key].findIndex((item) => item.id === id);
-      if (index === -1) return send(res, 404, { detail: 'Not found' });
-      if (method === 'GET') return send(res, 200, data[key][index]);
-      if (method === 'PUT') {
-        data[key][index] = { ...(await readBody(req)), id };
-        return send(res, 200, data[key][index]);
-      }
-      if (method === 'DELETE') {
-        data[key].splice(index, 1);
-        return send(res, 200, null);
-      }
-    }
-  }
-
-  // User settings
-
-  if (path.startsWith('/user-settings/')) {
-    if (method === 'PUT') data.settings = await readBody(req);
-    return send(res, 200, data.settings);
   }
 
   return send(res, 404, { detail: `Mock backend has no ${method} ${path}` });
