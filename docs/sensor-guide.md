@@ -24,6 +24,9 @@ interviews. The customer is IMTEL at NTNU.
   MongoDB, Keycloak), which stores agents and talks to the language models on NTNU's IDUN cluster.
   At the customer's request we built no backend of our own; our changes to RAGdoll are on its
   `tdt4290/main` branch.
+- **Database**: templates, job seeker profiles and settings are in the app's own MongoDB database,
+  on the shared server IMTEL runs from [`iplvr-infra`](https://github.com/IMTEL/iplvr-infra)
+  ([decision 0007](decisions/0007-own-database-for-app-data.md)).
 
 The job interview is the first scenario; the code is built so other kinds of conversation partners
 can be added as new _agent types_.
@@ -50,13 +53,16 @@ In the code, the most telling places are:
   [`interviewerAdaptations.ts`](../src/domain/interviewerAdaptations.ts): how the counselor's
   answers become the interviewer's instructions.
 - [`src/server/ragdoll.ts`](../src/server/ragdoll.ts): the only code that talks to the backend.
+- [`src/server/dao/`](../src/server/dao/): the app's own database, behind one interface per record
+  type, with a MongoDB and an in-memory implementation.
 - [`prompts/`](../prompts/): the prompts of the shared helper agents.
 
 ## Run it in five minutes (demo mode)
 
 Demo mode runs the real app against the **mock backend** our end-to-end tests use
 (`e2e/support/mock-backend.mjs`): a stand-in for Keycloak and RAGdoll that keeps everything in
-memory. You need only **Node.js 24** and npm. No account, `.env` file, Docker or API key.
+memory. `DATABASE_SYSTEM=memory` keeps the app's own data (templates, profiles, settings) in memory
+too. You need only **Node.js 24** and npm. No account, `.env` file, Docker, database or API key.
 
 1. Get the code and install. The repository is **private**: if you can't open it on GitHub, use
    the code from the delivery (unzip it and run `npm ci` in that folder), or ask the team for
@@ -83,7 +89,8 @@ memory. You need only **Node.js 24** and npm. No account, `.env` file, Docker or
      RAGDOLL_OBSERVER_AGENT_ID=mock-observer RAGDOLL_OBSERVER_ACCESS_KEY=mock-access-key \
      NEXTAUTH_URL=http://localhost:3100 NEXTAUTH_SECRET=demo-only-secret \
      KEYCLOAK_CLIENT_ID=ragdoll-config KEYCLOAK_CLIENT_SECRET=mock-client-secret \
-     KEYCLOAK_ISSUER=http://localhost:8181/realms/ragdoll IDUN_API_KEY=mock-idun-key
+     KEYCLOAK_ISSUER=http://localhost:8181/realms/ragdoll IDUN_API_KEY=mock-idun-key \
+     DATABASE_SYSTEM=memory
    npm run build && npx next start -p 3100
    ```
 
@@ -95,6 +102,7 @@ memory. You need only **Node.js 24** and npm. No account, `.env` file, Docker or
    $env:NEXTAUTH_URL="http://localhost:3100"; $env:NEXTAUTH_SECRET="demo-only-secret"
    $env:KEYCLOAK_CLIENT_ID="ragdoll-config"; $env:KEYCLOAK_CLIENT_SECRET="mock-client-secret"
    $env:KEYCLOAK_ISSUER="http://localhost:8181/realms/ragdoll"; $env:IDUN_API_KEY="mock-idun-key"
+   $env:DATABASE_SYSTEM="memory"
    npm run build; npx next start -p 3100
    ```
 
@@ -109,7 +117,7 @@ What is different from the real thing:
   observer's feedback is canned. Everything else, the forms, templates, saving, editing, publishing
   and access control, is the real app.
 - **Every login is a new, empty user.** After **Logg ut**, logging in again gives you a different
-  user without your agents. Data is lost when you stop the mock backend.
+  user without your agents. Data is lost when you stop the mock backend or the app.
 
 Stop both with Ctrl+C.
 
@@ -138,17 +146,18 @@ Following [the user guide](user-guide.md), in about ten minutes:
 ## Run the tests
 
 ```bash
-npm run check                 # lint, format check, typecheck and the unit and component tests
+npm run check                 # lint, format check, typecheck, unit, component and integration tests
 npx playwright install chromium
 npm run test:e2e              # end-to-end tests in Chromium, against the same mock backend
 ```
 
+The integration tests start a real MongoDB; the first run downloads it, which takes a while.
 The end-to-end tests also check accessibility (WCAG 2.1 AA with axe) on every page. CI runs all of
 this, plus Firefox and WebKit, on every pull request.
 
 ## Run it against the real backend
 
-The full set-up, with RAGdoll and Keycloak in Docker and real language models, is in the
+The full set-up, with RAGdoll, Keycloak and MongoDB in Docker and real language models, is in the
 [README](../README.md#running-locally). It needs the project's IDUN key and the shared agents'
 access keys, which we can't publish; ask the team. Testing the whole path into the VR app is
 described in [`testing-publish-to-the-candidate.md`](testing-publish-to-the-candidate.md) and needs

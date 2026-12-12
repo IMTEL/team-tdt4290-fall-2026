@@ -30,10 +30,12 @@ first deploy, is in [`deployment.md`](deployment.md). What is still to be agreed
 
 | Repo          | Our branch     | What it adds                                                                                                                                                                                                                                                                                                  |
 | ------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| RAGdoll       | `tdt4290/main` | Saved templates, job seeker profiles, publishing to The Candidate, ratings of replies, the fix that makes temperature work, and letting The Candidate's client key chat with the observer agent ([IMTEL/RAGdoll#164](https://github.com/IMTEL/RAGdoll/pull/164))                                              |
+| RAGdoll       | `tdt4290/main` | Publishing to The Candidate, ratings of replies, the fix that makes temperature work, and letting The Candidate's client key chat with the observer agent ([IMTEL/RAGdoll#164](https://github.com/IMTEL/RAGdoll/pull/164))                                                                                    |
 | The Candidate | `tdt4290/main` | Listing only published agents, read with the client key ([IMTEL/The-Candidate#38](https://github.com/IMTEL/The-Candidate/pull/38)), and «Avslutt intervju» in the pause menu, which shows the observer's feedback on the interview ([IMTEL/The-Candidate#39](https://github.com/IMTEL/The-Candidate/pull/39)) |
 
-On IMTEL's `main` of RAGdoll, the app starts but these features fail.
+On IMTEL's `main` of RAGdoll, the app starts but these features fail. The branch's saved templates
+and job seeker profiles are no longer used: the app keeps them in its own database
+([decision 0007](decisions/0007-own-database-for-app-data.md)), so they need not be merged.
 
 **Next:** merge both into IMTEL's `main`, together with IMTEL, so a deployment does not depend on
 our branches. Afterwards, update the README, [`deployment.md`](deployment.md) and the sensor guide,

@@ -3,8 +3,9 @@
 <!-- Threat model, assets worth protecting, countermeasures, and how we handle personal data (no real job seeker data). -->
 
 What we protect, from whom, and how. The design behind most of it (the browser only talks to our
-server, RAGdoll stores everything) is in [`architecture.md`](architecture.md) and
-[decision 0004](decisions/0004-stateless-backend-for-frontend.md).
+server; agents are in RAGdoll, templates, profiles and settings in our own database) is in
+[`architecture.md`](architecture.md), [decision 0004](decisions/0004-stateless-backend-for-frontend.md)
+and [decision 0007](decisions/0007-own-database-for-app-data.md).
 
 ## Contents
 
@@ -16,14 +17,16 @@ server, RAGdoll stores everything) is in [`architecture.md`](architecture.md) an
 
 ## What we protect
 
-| Asset                                      | Why it matters                                                                                  | Where it lives                                                     |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| The project's IDUN key (`IDUN_API_KEY`)    | Anyone with it can use NTNU's language models on the project's account                          | Our server's environment; RAGdoll keeps a copy on each saved agent |
-| The shared observer agent's access key     | Anyone with it can chat with that agent directly, outside our rate limit                        | Our server's environment                                           |
-| The counselor's login (Keycloak ID token)  | Anyone with it can read, change, publish and delete the counselor's agents                      | NextAuth's encrypted cookie in the browser                         |
-| Counselors' agents, templates and profiles | A counselor must not see or change another counselor's work                                     | RAGdoll (MongoDB)                                                  |
-| What a counselor writes about a job seeker | Even without names, notes about a job seeker must not leak to The Candidate or other counselors | RAGdoll (job seeker profiles, and the answers in an agent)         |
-| The Candidate's client key                 | It lets anyone list published agents and chat with them and with the observer                   | RAGdoll's and The Candidate's environment. This app never sees it  |
+| Asset                                        | Why it matters                                                                                  | Where it lives                                                                                                            |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| The project's IDUN key (`IDUN_API_KEY`)      | Anyone with it can use NTNU's language models on the project's account                          | Our server's environment; RAGdoll keeps a copy on each saved agent                                                        |
+| The shared observer agent's access key       | Anyone with it can chat with that agent directly, outside our rate limit                        | Our server's environment                                                                                                  |
+| The counselor's login (Keycloak ID token)    | Anyone with it can read, change, publish and delete the counselor's agents                      | NextAuth's encrypted cookie in the browser                                                                                |
+| Counselors' agents                           | A counselor must not see or change another counselor's work                                     | RAGdoll                                                                                                                   |
+| Counselors' templates, profiles and settings | A counselor must not see or change another counselor's work                                     | Our database (`interviewconfig` on the shared MongoDB from iplvr-infra), each record owned by the counselor's Keycloak id |
+| Our database login (`MONGODB_URI`)           | Anyone with it can read and change every counselor's templates, profiles and settings           | Our server's environment. It can use only `interviewconfig`, not RAGdoll's database                                       |
+| What a counselor writes about a job seeker   | Even without names, notes about a job seeker must not leak to The Candidate or other counselors | Our database (job seeker profiles) and RAGdoll (the answers in an agent)                                                  |
+| The Candidate's client key                   | It lets anyone list published agents and chat with them and with the observer                   | RAGdoll's and The Candidate's environment. This app never sees it                                                         |
 
 ## Countermeasures
 
@@ -54,8 +57,15 @@ server, RAGdoll stores everything) is in [`architecture.md`](architecture.md) an
 
 ### One counselor cannot reach another's data
 
-- RAGdoll checks the ID token on every request and only returns the user's own agents, templates
-  and profiles.
+- RAGdoll checks the ID token on every request and only returns the user's own agents.
+- Our database has no login per counselor, so our server checks the owner itself. Routes take the
+  counselor's Keycloak id (`sub`) from the encrypted session cookie with `getSessionUserId`
+  (`src/lib/session-tokens.ts`), only while the session is valid, and answer 401 without it. Every
+  DAO method in `src/server/dao/` takes that id and only reads or changes that owner's records, so
+  someone else's template, profile or settings give 404 or nothing. The shared contract tests
+  (`src/server/dao/daoContract.ts`) check this for both DAO implementations.
+- Each template kind's routes only read, change or delete templates of that kind
+  (`src/server/savedTemplateRoutes.ts`), so `/api/templates/[id]` can't delete a stillingsmal.
 - Before changing or deleting an agent, our route checks that its id is in the user's own list, so
   someone else's agent gives 404 and nothing is written.
 - Deleting, publishing, hiding and editing a published agent need the owner. A collaborator gets
@@ -68,7 +78,8 @@ server, RAGdoll stores everything) is in [`architecture.md`](architecture.md) an
 - Every route parses its body itself and answers 400 when it is not what it expects. There is no
   generic proxy to RAGdoll.
 - Lengths are limited on the server, not only in the form: template fields (`TEMPLATE_LIMITS`),
-  legal templates, job seeker profiles, the public name (80) and description (300), a hand-written
+  legal templates, job seeker profiles, what we store (a template's content at most 64 KiB, a
+  counselor's settings 16 KiB, 413 above), the public name (80) and description (300), a hand-written
   system prompt (20,000 characters), and the observer transcript (40,000 characters, 413 above).
 - IDs are always URL-encoded before they are put into a RAGdoll URL
   (`encodeURIComponent` in `src/server/ragdoll.ts`). The chat and rating routes also check that the
@@ -129,7 +140,11 @@ changing dependencies.
   Ratings are the exception; see [Known gaps](#known-gaps).
 - **Chats are not stored by us.** The whole history is sent on every turn and kept only in the
   page. Ratings of test chat replies are stored in RAGdoll with the agent.
-- **The counselor's own profile** (name, email, picture) is stored in RAGdoll's user settings.
+- **The counselor's own profile** (name, email, picture) is stored in the user settings in our
+  own database.
+- **Our database is backed up with the rest of the shared MongoDB**, by iplvr-infra's
+  `scripts/backup.sh`. A backup holds the job seeker profiles' notes, so keep it as carefully as
+  the server.
 
 ## Known gaps
 

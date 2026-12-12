@@ -122,7 +122,7 @@ Every pull request runs, and all of them must pass before merging:
 | Lint       | `npm run lint` (ESLint)                                                         |
 | Formatting | `npm run format:check` (Prettier)                                               |
 | Types      | `npm run typecheck` (TypeScript)                                                |
-| Tests      | `npm run test` (Vitest)                                                         |
+| Tests      | `npm run test` (Vitest), including the integration tests against a real MongoDB |
 | Build      | `npm run build`                                                                 |
 | End-to-end | Playwright in Chromium, Firefox and WebKit (`.github/workflows/playwright.yml`) |
 
@@ -145,10 +145,10 @@ A user story is **done** when every box holds. Tasks use the first four.
 
 - [ ] Code is on `main` through a reviewed pull request
 - [ ] CI is green (build, lint, tests)
-- [ ] Automated tests cover the new behaviour where it is reasonable to test: unit and component tests with Vitest, end-to-end tests with Playwright ([`docs/testing.md`](docs/testing.md))
+- [ ] Automated tests cover the new behaviour where it is reasonable to test: unit and component tests with Vitest, integration tests for what we store in our database, end-to-end tests with Playwright ([`docs/testing.md`](docs/testing.md))
 - [ ] No known technical debt hidden — if something is left, it is written as an issue
 - [ ] Documentation touched by the change is updated (README, docs/, code comments). A change counselors see updates [`docs/user-guide.md`](docs/user-guide.md); a new way to extend the app updates [`docs/extending.md`](docs/extending.md)
-- [ ] Runs locally against RAGdoll in Docker Compose. Once IMTEL's test environment is ready: deployed there ([`docs/deployment.md`](docs/deployment.md))
+- [ ] Runs locally against RAGdoll in Docker Compose, and against our database (iplvr-infra's MongoDB) if it stores anything. Once IMTEL's test environment is ready: deployed there ([`docs/deployment.md`](docs/deployment.md))
 - [ ] Every "resolved when" criterion in the issue is checked by someone other than the author
 - [ ] The story can be demoed following its "How to demo" text
 
