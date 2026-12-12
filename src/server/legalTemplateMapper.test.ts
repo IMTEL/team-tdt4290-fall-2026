@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 
 import { describeLegalFrameworks } from '@/domain/legalTemplate';
 import {
-  fromRagdollLegalTemplate,
+  fromStoredLegalTemplate,
   parseNewLegalTemplate,
-  toRagdollLegalTemplate,
+  toStoredLegalTemplate,
 } from './legalTemplateMapper';
 
 const template = {
@@ -29,11 +29,11 @@ describe('parseNewLegalTemplate', () => {
   });
 });
 
-describe('toRagdollLegalTemplate and fromRagdollLegalTemplate', () => {
+describe('toStoredLegalTemplate and fromStoredLegalTemplate', () => {
   it('stores the template with its own type and reads it back', () => {
-    const stored = { id: 'legal-1', ...toRagdollLegalTemplate(template) };
+    const stored = { id: 'legal-1', ...toStoredLegalTemplate(template) };
     expect(stored.type).toBe('legal-framework');
-    expect(fromRagdollLegalTemplate(stored)).toEqual({
+    expect(fromStoredLegalTemplate(stored)).toEqual({
       id: 'legal-1',
       ...template,
       builtIn: false,
@@ -42,12 +42,12 @@ describe('toRagdollLegalTemplate and fromRagdollLegalTemplate', () => {
 
   it('stores the ticked paragraphs and reads them back', () => {
     const withSources = { ...template, sourceIds: ['builtin-legal-aml-9-3'] };
-    const stored = { id: 'legal-1', ...toRagdollLegalTemplate(withSources) };
+    const stored = { id: 'legal-1', ...toStoredLegalTemplate(withSources) };
     expect(stored.content).toEqual({
       text: template.text,
       sourceIds: ['builtin-legal-aml-9-3'],
     });
-    expect(fromRagdollLegalTemplate(stored)).toEqual({
+    expect(fromStoredLegalTemplate(stored)).toEqual({
       id: 'legal-1',
       ...withSources,
       builtIn: false,
@@ -55,9 +55,9 @@ describe('toRagdollLegalTemplate and fromRagdollLegalTemplate', () => {
   });
 
   it('reads a template of another type, or without text, as none', () => {
-    const stored = { id: 'legal-1', ...toRagdollLegalTemplate(template) };
-    expect(fromRagdollLegalTemplate({ ...stored, type: 'interviewer' })).toBeNull();
-    expect(fromRagdollLegalTemplate({ ...stored, content: {} })).toBeNull();
+    const stored = { id: 'legal-1', ...toStoredLegalTemplate(template) };
+    expect(fromStoredLegalTemplate({ ...stored, type: 'interviewer' })).toBeNull();
+    expect(fromStoredLegalTemplate({ ...stored, content: {} })).toBeNull();
   });
 });
 

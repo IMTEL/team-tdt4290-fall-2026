@@ -33,6 +33,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The integration tests run a real mongod (mongodb-memory-server). Keep its binary between runs.
+      - name: Cache the test MongoDB binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package.json') }}
+
       - name: Lint
         run: npm run lint
 

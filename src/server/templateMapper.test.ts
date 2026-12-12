@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fromRagdollTemplate, parseNewTemplate, toRagdollTemplate } from './templateMapper';
+import { fromStoredTemplate, parseNewTemplate, toStoredTemplate } from './templateMapper';
 
 const template = {
   agentType: 'interviewer',
@@ -33,9 +33,9 @@ describe('parseNewTemplate', () => {
   });
 });
 
-describe('toRagdollTemplate and fromRagdollTemplate', () => {
+describe('toStoredTemplate and fromStoredTemplate', () => {
   it('stores the agent type as RAGdoll’s type, and reads it back', () => {
-    const stored = toRagdollTemplate(template);
+    const stored = toStoredTemplate(template);
 
     expect(stored).toEqual({
       type: 'interviewer',
@@ -43,7 +43,7 @@ describe('toRagdollTemplate and fromRagdollTemplate', () => {
       description: 'Vennlig og direkte.',
       content: { focus: ['Service', 'Samarbeid'], persona: template.persona },
     });
-    expect(fromRagdollTemplate({ ...stored, id: 'template-1' })).toEqual({
+    expect(fromStoredTemplate({ ...stored, id: 'template-1' })).toEqual({
       ...template,
       id: 'template-1',
     });
@@ -52,14 +52,14 @@ describe('toRagdollTemplate and fromRagdollTemplate', () => {
   it('skips templates of a type that is not an agent type templates can be made for', () => {
     // Other apps' templates, and types that are only planned.
     for (const type of ['other', 'teacher']) {
-      const stored = { ...toRagdollTemplate(template), id: 'template-1', type };
-      expect(fromRagdollTemplate(stored)).toBeNull();
+      const stored = { ...toStoredTemplate(template), id: 'template-1', type };
+      expect(fromStoredTemplate(stored)).toBeNull();
     }
   });
 
   it('skips templates whose content has the wrong shape', () => {
-    const stored = { ...toRagdollTemplate(template), id: 'template-1', content: { focus: 'x' } };
+    const stored = { ...toStoredTemplate(template), id: 'template-1', content: { focus: 'x' } };
 
-    expect(fromRagdollTemplate(stored)).toBeNull();
+    expect(fromStoredTemplate(stored)).toBeNull();
   });
 });

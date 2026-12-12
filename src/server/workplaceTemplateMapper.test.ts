@@ -2,12 +2,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  fromRagdollIndustryTemplate,
-  fromRagdollJobTemplate,
+  fromStoredIndustryTemplate,
+  fromStoredJobTemplate,
   parseNewIndustryTemplate,
   parseNewJobTemplate,
-  toRagdollIndustryTemplate,
-  toRagdollJobTemplate,
+  toStoredIndustryTemplate,
+  toStoredJobTemplate,
 } from './workplaceTemplateMapper';
 
 const job = {
@@ -48,19 +48,19 @@ describe('parseNewJobTemplate', () => {
 
 describe('stillingsmaler in RAGdoll', () => {
   it('reads back what it stores', () => {
-    const stored = { id: 'job-1', ...toRagdollJobTemplate(job) };
+    const stored = { id: 'job-1', ...toStoredJobTemplate(job) };
     expect(stored.type).toBe('job-template');
-    expect(fromRagdollJobTemplate(stored)).toEqual({ id: 'job-1', ...job });
+    expect(fromStoredJobTemplate(stored)).toEqual({ id: 'job-1', ...job });
   });
 
   it('is null for another type, or content of the wrong shape', () => {
-    const stored = { id: 'job-1', ...toRagdollJobTemplate(job) };
-    expect(fromRagdollJobTemplate({ ...stored, type: 'interviewer' })).toBeNull();
+    const stored = { id: 'job-1', ...toStoredJobTemplate(job) };
+    expect(fromStoredJobTemplate({ ...stored, type: 'interviewer' })).toBeNull();
     expect(
-      fromRagdollJobTemplate({ ...stored, content: { ...stored.content, sector: 'x' } }),
+      fromStoredJobTemplate({ ...stored, content: { ...stored.content, sector: 'x' } }),
     ).toBeNull();
     expect(
-      fromRagdollJobTemplate({ ...stored, content: { ...stored.content, tasks: [1] } }),
+      fromStoredJobTemplate({ ...stored, content: { ...stored.content, tasks: [1] } }),
     ).toBeNull();
   });
 });
@@ -99,21 +99,21 @@ describe('bransjemaler', () => {
   it('reads back what it stores, and only its own type', () => {
     const stored = {
       id: 'industry-1',
-      ...toRagdollIndustryTemplate({
+      ...toStoredIndustryTemplate({
         name: 'Logistikk',
         description: 'Lager.',
         context: 'Truckførerbevis er vanlig.',
       }),
     };
     expect(stored.type).toBe('industry-template');
-    expect(fromRagdollIndustryTemplate(stored)).toEqual({
+    expect(fromStoredIndustryTemplate(stored)).toEqual({
       id: 'industry-1',
       name: 'Logistikk',
       description: 'Lager.',
       context: 'Truckførerbevis er vanlig.',
     });
     // Saved before bransjemaler had a text for the interviewer.
-    expect(fromRagdollIndustryTemplate({ ...stored, content: {} })?.context).toBe('');
-    expect(fromRagdollIndustryTemplate({ ...stored, type: 'job-template' })).toBeNull();
+    expect(fromStoredIndustryTemplate({ ...stored, content: {} })?.context).toBe('');
+    expect(fromStoredIndustryTemplate({ ...stored, type: 'job-template' })).toBeNull();
   });
 });

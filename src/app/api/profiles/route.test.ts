@@ -2,24 +2,22 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getSessionToken } from '@/lib/session-tokens';
-import { createProfile, listProfiles, RagdollError } from '@/server/ragdoll';
+import { getSessionUserId } from '@/lib/session-tokens';
+import { setDaosForTests, type Daos } from '@/server/dao';
+import { createMemoryDaos } from '@/server/dao/memory';
 import { GET, POST } from './route';
 
-// The adapter and the mapper have their own tests. Here we only check what the route adds:
-// the session check, validating the body, and the status codes.
-vi.mock('@/lib/session-tokens', () => ({ getSessionToken: vi.fn() }));
-vi.mock('@/server/ragdoll', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@/server/ragdoll')>();
-  return { ...original, listProfiles: vi.fn(), createProfile: vi.fn() };
-});
+// The DAOs and the mapper have their own tests. Here we only check what the route adds: the
+// session check, validating the body, whose profiles it lists, and the status codes. Each test
+// gets an empty in-memory database.
+vi.mock('@/lib/session-tokens', () => ({ getSessionUserId: vi.fn() }));
 
-const getSessionTokenMock = vi.mocked(getSessionToken);
-const listProfilesMock = vi.mocked(listProfiles);
-const createProfileMock = vi.mocked(createProfile);
+const getSessionUserIdMock = vi.mocked(getSessionUserId);
+
+const USER = 'user-1';
+const OTHER_USER = 'user-2';
 
 const stored = {
-  id: 'profile-1',
   label: 'Profil A',
   age_range: '18-24',
   experience_level: null,
@@ -30,7 +28,6 @@ const stored = {
   notes: '',
 };
 const profile = {
-  id: 'profile-1',
   label: 'Profil A',
   ageRange: '18-24',
   experienceLevel: null,
@@ -41,6 +38,8 @@ const profile = {
   notes: '',
 };
 
+let daos: Daos;
+
 function request(method: string, body?: unknown) {
   return new NextRequest('http://localhost/api/profiles', {
     method,
@@ -50,74 +49,91 @@ function request(method: string, body?: unknown) {
 }
 
 beforeEach(() => {
-  getSessionTokenMock.mockResolvedValue('session-token');
-  listProfilesMock.mockResolvedValue([stored]);
-  createProfileMock.mockResolvedValue(stored);
+  getSessionUserIdMock.mockResolvedValue(USER);
+  daos = createMemoryDaos();
+  setDaosForTests(daos);
   // The route logs problems on purpose; keep the test output clean.
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
 afterEach(() => {
+  setDaosForTests(undefined);
   vi.restoreAllMocks();
-  getSessionTokenMock.mockReset();
-  listProfilesMock.mockReset();
-  createProfileMock.mockReset();
+  getSessionUserIdMock.mockReset();
 });
 
 describe('GET /api/profiles', () => {
   it('lists the counsellor’s profiles', async () => {
+    const saved = await daos.profiles.create(USER, stored);
+
     const res = await GET(request('GET'));
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ profiles: [profile] });
-    expect(listProfilesMock).toHaveBeenCalledWith('session-token');
+    expect(await res.json()).toEqual({ profiles: [{ ...profile, id: saved.id }] });
   });
 
-  it('answers 401 without calling RAGdoll when signed out', async () => {
-    getSessionTokenMock.mockResolvedValue(null);
+  it('leaves out other counsellors’ profiles', async () => {
+    await daos.profiles.create(OTHER_USER, stored);
 
-    expect((await GET(request('GET'))).status).toBe(401);
-    expect(listProfilesMock).not.toHaveBeenCalled();
+    expect(await (await GET(request('GET'))).json()).toEqual({ profiles: [] });
   });
 
-  it('answers 502 when RAGdoll fails', async () => {
-    listProfilesMock.mockRejectedValue(new RagdollError('unreachable', 'down'));
+  it('answers 401 without reading the database when signed out', async () => {
+    getSessionUserIdMock.mockResolvedValue(null);
+    const list = vi.spyOn(daos.profiles, 'list');
 
-    expect((await GET(request('GET'))).status).toBe(502);
+    const res = await GET(request('GET'));
+
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: 'Not signed in' });
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it('answers 500 without the database’s message when the database fails', async () => {
+    vi.spyOn(daos.profiles, 'list').mockRejectedValue(new Error('connection reset'));
+
+    const res = await GET(request('GET'));
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Internal server error' });
   });
 });
 
 describe('POST /api/profiles', () => {
-  it('saves the profile with RAGdoll’s field names and returns it', async () => {
-    const body = { ...profile, id: undefined };
-    const res = await POST(request('POST', body));
+  it('saves the profile with the stored field names and returns it', async () => {
+    const res = await POST(request('POST', profile));
 
     expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({ profile });
-    expect(createProfileMock).toHaveBeenCalledWith('session-token', { ...stored, id: undefined });
+    const { profile: saved } = await res.json();
+    expect(saved).toEqual({ ...profile, id: expect.any(String) });
+    expect(await daos.profiles.list(USER)).toEqual([{ ...stored, id: saved.id }]);
   });
 
   it.each([
-    ['the JSON is broken', '{'],
-    ['the label is missing', { ageRange: '18-24' }],
-    ['the age range is not one we offer', { label: 'A', ageRange: '33' }],
-  ])('answers 400 and saves nothing when %s', async (_case, body) => {
-    expect((await POST(request('POST', body))).status).toBe(400);
-    expect(createProfileMock).not.toHaveBeenCalled();
+    ['the JSON is broken', '{', 'Invalid JSON'],
+    ['the label is missing', { ageRange: '18-24' }, 'Invalid profile'],
+    ['the age range is not one we offer', { label: 'A', ageRange: '33' }, 'Invalid profile'],
+  ])('answers 400 and saves nothing when %s', async (_case, body, error) => {
+    const res = await POST(request('POST', body));
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error });
+    expect(await daos.profiles.list(USER)).toEqual([]);
   });
 
-  it('answers 401 when signed out', async () => {
-    getSessionTokenMock.mockResolvedValue(null);
+  it('answers 401 and saves nothing when signed out', async () => {
+    getSessionUserIdMock.mockResolvedValue(null);
 
     expect((await POST(request('POST', { label: 'A' }))).status).toBe(401);
+    expect(await daos.profiles.list(USER)).toEqual([]);
   });
 
-  it('answers 502, not 401, when RAGdoll rejects the profile', async () => {
-    createProfileMock.mockRejectedValue(new RagdollError('rejected', 'RAGdoll answered 422'));
+  it('answers 500, not 401, when the database fails', async () => {
+    vi.spyOn(daos.profiles, 'create').mockRejectedValue(new Error('connection reset'));
 
     const res = await POST(request('POST', { label: 'A' }));
 
-    expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: 'RAGdoll rejected the request' });
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'Internal server error' });
   });
 });
