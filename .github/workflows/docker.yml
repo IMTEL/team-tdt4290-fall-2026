@@ -1,0 +1,91 @@
+# Builds the production image (Dockerfile) on every pull request and push to main, so a change that
+# breaks the image is caught before it is deployed. On main it also pushes the image to the
+# server's registry, from where the server pulls it (docs/deployment.md):
+#
+#   registry.iplvr.it.ntnu.no/ragdoll/kfi:edge        latest main
+#   registry.iplvr.it.ntnu.no/ragdoll/kfi:sha-<sha>   one exact commit, to deploy or roll back to
+#
+# Pushing needs the repository secrets HARBOR_USER and HARBOR_TOKEN (a Harbor robot account with
+# push rights on the "ragdoll" project). Without them the image is still built, but not pushed.
+name: Docker image
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: registry.iplvr.it.ntnu.no
+  IMAGE: registry.iplvr.it.ntnu.no/ragdoll/kfi
+  # Where the app is served on iplvr.it.ntnu.no (nginx: location /kfi/).
+  BASE_PATH: /kfi
+
+jobs:
+  image:
+    name: Build${{ github.event_name != 'pull_request' && ' and push' || '' }}
+    runs-on: ubuntu-latest
+    env:
+      PUSH: ${{ github.event_name != 'pull_request' && secrets.HARBOR_USER != '' && secrets.HARBOR_TOKEN != '' }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to the registry
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.HARBOR_USER }}
+          password: ${{ secrets.HARBOR_TOKEN }}
+
+      - name: Tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=edge,branch=main
+            type=sha,format=short
+
+      - name: Build${{ github.event_name != 'pull_request' && ' and push' || '' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          build-args: NEXT_PUBLIC_BASE_PATH=${{ env.BASE_PATH }}
+          push: ${{ env.PUSH == 'true' }}
+          load: ${{ env.PUSH != 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # The image starts and serves its login page under the base path. No database or Keycloak
+      # is needed for that page.
+      - name: Smoke test
+        if: env.PUSH != 'true'
+        run: |
+          image=$(echo "${{ steps.meta.outputs.tags }}" | head -1)
+          docker run -d --name app -p 3000:3000 -e NEXTAUTH_SECRET=ci -e "NEXTAUTH_URL=http://localhost:3000${BASE_PATH}/api/auth" "$image"
+          for _ in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' app)
+            [ "$status" = healthy ] && break
+            sleep 2
+          done
+          docker ps -a
+          curl -sf -o /dev/null "http://localhost:3000${BASE_PATH}/login"
+          echo "Serves ${BASE_PATH}/login"
+
+      - name: Registry login not configured
+        if: env.PUSH != 'true' && github.event_name != 'pull_request'
+        run: echo "::warning::HARBOR_USER / HARBOR_TOKEN are not set; the image was built but not pushed."

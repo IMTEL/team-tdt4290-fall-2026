@@ -4,19 +4,68 @@
 
 ## Status
 
-| Part                  | Where it runs today                                                                                                                                                           |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Our frontend          | **Not deployed yet.** It runs locally (`npm run dev`, see the [README](../README.md#running-locally))                                                                         |
-| RAGdoll and Keycloak  | Deployed by IMTEL at `https://iplvr.it.ntnu.no/backend`, and locally with Docker Compose                                                                                      |
-| Our database          | `interviewconfig` on the shared MongoDB server from [`iplvr-infra`](https://github.com/IMTEL/iplvr-infra), on the same server as RAGdoll, and locally with its Docker Compose |
-| Shared observer agent | On the deployed RAGdoll (`RAGDOLL_API_URL`)                                                                                                                                   |
-| The Candidate         | Unity app built by IMTEL; reads published agents from RAGdoll                                                                                                                 |
+| Part                  | Where it runs today                                                                                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Our frontend          | `https://iplvr.it.ntnu.no/kfi/`: container `ragdoll-kfi` (service `kfi`) on IMTEL's server, from an image in IMTEL's Harbor registry. See [The Docker image](#the-docker-image) |
+| RAGdoll and Keycloak  | Deployed by IMTEL at `https://iplvr.it.ntnu.no/backend`, and locally with Docker Compose                                                                                        |
+| Our database          | `interviewconfig` on the shared MongoDB server from [`iplvr-infra`](https://github.com/IMTEL/iplvr-infra), on the same server as RAGdoll, and locally with its Docker Compose   |
+| Shared observer agent | On the deployed RAGdoll (`RAGDOLL_API_URL`)                                                                                                                                     |
+| The Candidate         | Unity app built by IMTEL; reads published agents from RAGdoll                                                                                                                   |
 
-The frontend was not deployed at handover (November 2026), so it has no URL, deploy trigger or
-access list yet. Ask Tobias and Erik about IMTEL's test environment.
+On the server (`iplvr01.os.it.ntnu.no`) the app is the service `kfi` in the Docker Compose file
+in `/srv/iplvr-app/RAGdoll`, behind the nginx there (`location /kfi/`). Access: ask Tobias.
 
-Nothing deploys automatically. CI only checks pull requests and pushes to `main`
-([`CONTRIBUTING.md`](../CONTRIBUTING.md#what-ci-checks)).
+Nothing deploys automatically. CI checks pull requests and pushes to `main`
+([`CONTRIBUTING.md`](../CONTRIBUTING.md#what-ci-checks)), and on `main` pushes a new image to
+Harbor ([The Docker image](#the-docker-image)); the server runs a new image only when someone
+changes its tag in the compose file and restarts the service.
+
+## The Docker image
+
+The server runs the app from an image, built with the [`Dockerfile`](../Dockerfile): Next.js's
+standalone server on Node.js 24, as a non-root user. **The app is served under `/kfi`**, and Next
+needs to know that when it builds, so the image is built for that path
+(`NEXT_PUBLIC_BASE_PATH=/kfi`, the Dockerfile's default). An image built for another path, or
+for the root, does not work behind the server's `location /kfi/`. In local development the app
+runs at the root, as before. `src/lib/basePath.ts` adds the path to the URLs Next does not
+prefix by itself (`fetch`, images, full-page redirects).
+
+**Built by CI.** [`.github/workflows/docker.yml`](../.github/workflows/docker.yml) builds the image
+on every pull request (and checks it serves `/kfi/login`). On `main` it pushes it to Harbor:
+
+- `registry.iplvr.it.ntnu.no/ragdoll/kfi:edge`: the latest `main`
+- `registry.iplvr.it.ntnu.no/ragdoll/kfi:sha-<commit>`: one exact commit. Deploy these, so you
+  know what runs and can go back
+
+Pushing needs the repository secrets `HARBOR_USER` and `HARBOR_TOKEN`: a Harbor robot account with
+push rights on the `ragdoll` project (Harbor → project `ragdoll` → Robot Accounts). Without them,
+CI builds the image but does not push it.
+
+**By hand**, for example from a branch:
+
+```bash
+docker build -t registry.iplvr.it.ntnu.no/ragdoll/kfi:<tag> .
+docker login registry.iplvr.it.ntnu.no      # the robot account's name and secret
+docker push registry.iplvr.it.ntnu.no/ragdoll/kfi:<tag>
+```
+
+**nginx must use `location /kfi`, without a trailing slash.** Next answers `/kfi/` with a
+redirect to `/kfi`; with `location /kfi/`, nginx answers `/kfi` with a redirect back to `/kfi/`,
+and the browser loops between the two:
+
+```nginx
+location /kfi {
+    proxy_pass http://kfi:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+**Deploying it.** On the server, set the `kfi` service's `image:` to the new tag in
+`/srv/iplvr-app/RAGdoll/docker-compose.yml`, then
+`docker compose pull kfi && docker compose up -d kfi`. Going back is the same with the old tag.
 
 ## What a deployment needs
 
@@ -37,7 +86,7 @@ The build reads no secrets, but `npm run start` needs every variable in
 
 | Variable                                       | Value in a deployment                                                                                                                                                                                                                            |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `NEXTAUTH_URL`                                 | The public URL of the app, with `https://`, for example `https://<host>/` (Keycloak sends users back here)                                                                                                                                       |
+| `NEXTAUTH_URL`                                 | The app's auth URL, with `https://` and the base path: `https://iplvr.it.ntnu.no/kfi/api/auth` (Keycloak sends users back under it)                                                                                                              |
 | `NEXTAUTH_SECRET`                              | A new random value (`openssl rand -base64 32`). Never reuse the local one                                                                                                                                                                        |
 | `BACKEND_API_URL`                              | The RAGdoll the counselors' agents are stored in, for example `https://iplvr.it.ntnu.no/backend`                                                                                                                                                 |
 | `RAGDOLL_API_URL`                              | The RAGdoll that holds the shared observer agent. Usually the same as above                                                                                                                                                                      |
@@ -65,8 +114,9 @@ The build reads no secrets, but `npm run start` needs every variable in
       ours included. Run it before every deploy and keep a copy off the server. Never run
       `docker compose down -v` there.
 - [ ] **Keycloak knows the app's URL.** In the deployed realm, the client's **Valid redirect URIs**
-      must include `<NEXTAUTH_URL>/api/auth/callback/keycloak`, and **Valid post logout redirect
-      URIs** must include `<NEXTAUTH_URL>/login`. `npm run keycloak:setup` only does this for the
+      must include `https://iplvr.it.ntnu.no/kfi/api/auth/callback/keycloak`, and **Valid post
+      logout redirect URIs** must include `https://iplvr.it.ntnu.no/kfi/login`. The realm's
+      `https://iplvr.it.ntnu.no/*` and `+` already cover both. `npm run keycloak:setup` only does this for the
       local Keycloak.
 - [ ] **HTTPS.** Serve the app over HTTPS only. The app sends HSTS, so once a browser has seen it
       over HTTPS it refuses plain HTTP for two years.
