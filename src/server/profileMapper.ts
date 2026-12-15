@@ -5,7 +5,7 @@ import {
   type JobSeekerProfile,
   type NewJobSeekerProfile,
 } from '@/domain/jobSeekerProfile';
-import type { NewRagdollProfile, RagdollProfile } from './ragdoll';
+import type { NewStoredProfile, StoredProfile } from './dao';
 
 /** The text without spaces at the ends, or null if it is not text or is too long. */
 function cleanText(value: unknown, max: number): string | null {
@@ -26,7 +26,7 @@ function cleanList(value: unknown, maxItems: number, maxItem: number): string[] 
 /**
  * The profile from a request body, with spaces trimmed. Null if the label is missing, a field is
  * too long, or a choice is not one we offer. Only these fields are kept, so the browser can't
- * store anything else in RAGdoll.
+ * store anything else in our database.
  */
 export function parseNewProfile(body: unknown): NewJobSeekerProfile | null {
   if (typeof body !== 'object' || body === null) return null;
@@ -66,8 +66,8 @@ export function parseNewProfile(body: unknown): NewJobSeekerProfile | null {
   };
 }
 
-/** The profile as we store it in RAGdoll. */
-export function toRagdollProfile(profile: NewJobSeekerProfile): NewRagdollProfile {
+/** The profile as we store it in our database. */
+export function toStoredProfile(profile: NewJobSeekerProfile): NewStoredProfile {
   return {
     label: profile.label,
     age_range: profile.ageRange,
@@ -80,8 +80,8 @@ export function toRagdollProfile(profile: NewJobSeekerProfile): NewRagdollProfil
   };
 }
 
-/** The profile from what RAGdoll stores. A choice we don't know is read as not given. */
-export function fromRagdollProfile(stored: RagdollProfile): JobSeekerProfile {
+/** The profile from what is stored. A choice we don't know is read as not given. */
+export function fromStoredProfile(stored: StoredProfile): JobSeekerProfile {
   return {
     id: stored.id,
     label: stored.label,

@@ -66,34 +66,36 @@ All documentation:
 
 ## Where things live
 
-| What                   | Where                                                                                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------- |
-| Frontend (this repo)   | `IMTEL/team-tdt4290-fall-2026`                                                                    |
-| Backend                | [`IMTEL/RAGdoll`](https://github.com/IMTEL/RAGdoll) — our changes go on the branch `tdt4290/main` |
-| LLMs                   | IDUN (NTNU HPC), accessed **only through RAGdoll**                                                |
-| VR app                 | The Candidate (contact: Mathias, IMTEL)                                                           |
-| Backlog & sprint board | [GitHub Project #6](https://github.com/orgs/IMTEL/projects/6)                                     |
-| Report                 | [Overleaf](https://www.overleaf.com/project/6a9fb636f4a3e478a7f3653c)                             |
-| Customer contact       | Slack (product owners: Mikhail, Ekaterina, Mathias, Erik and Tobias)                              |
+| What                   | Where                                                                                                                                              |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend (this repo)   | `IMTEL/team-tdt4290-fall-2026`                                                                                                                     |
+| Backend                | [`IMTEL/RAGdoll`](https://github.com/IMTEL/RAGdoll) — our changes go on the branch `tdt4290/main`                                                  |
+| Our database           | `interviewconfig` on the shared MongoDB from [`IMTEL/iplvr-infra`](https://github.com/IMTEL/iplvr-infra): templates, job seeker profiles, settings |
+| LLMs                   | IDUN (NTNU HPC), accessed **only through RAGdoll**                                                                                                 |
+| VR app                 | The Candidate (contact: Mathias, IMTEL)                                                                                                            |
+| Backlog & sprint board | [GitHub Project #6](https://github.com/orgs/IMTEL/projects/6)                                                                                      |
+| Report                 | [Overleaf](https://www.overleaf.com/project/6a9fb636f4a3e478a7f3653c)                                                                              |
+| Customer contact       | Slack (product owners: Mikhail, Ekaterina, Mathias, Erik and Tobias)                                                                               |
 
 ## Tech stack
 
 We use the stack the customer proposed in the project brief, and reuse existing IMTEL modules instead of building from scratch.
 
-| Layer         | Choice                                                                                                                                                                                           |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Frontend      | Next.js 16 (App Router, TypeScript, `src/`), React 19, Node.js 24                                                                                                                                |
-| UI components | **MUI** (Material UI v9, styled with Emotion) for the building blocks: buttons, text fields, cards, alerts, app bar. MUI's own texts are in Norwegian bokmål (`nbNO` locale)                     |
-| Primitives    | A few of our own in `src/components/ui/` (button, dropdown menu), built on headless **Radix** components                                                                                         |
-| Styling       | **CSS Modules**: a component's layout and custom styles go in its own `*.module.css`, next to the component. MUI components are themed, not restyled, through `src/lib/mui-theme.ts`             |
-| Colours       | **Theme tokens only**: `var(--background)`, `var(--muted-foreground)`, `var(--border)` and friends, defined in `src/app/globals.css` and mirrored into the MUI palette in `src/lib/mui-theme.ts` |
-| Icons         | `lucide-react`, and `@mui/icons-material` inside MUI components                                                                                                                                  |
-| Dark mode     | `next-themes`, class strategy, light / dark / system. `src/components/ThemeRegistry.tsx` keeps MUI's colour scheme in sync with it                                                               |
-| Auth          | NextAuth v4 with the Keycloak provider, against RAGdoll's Keycloak. The Keycloak token is exchanged for a RAGdoll session                                                                        |
-| Backend       | RAGdoll (Python 3, FastAPI, MongoDB, Docker Compose, `uv`, Ruff, pytest), called only from our server                                                                                            |
-| LLMs          | IDUN (NTNU), through RAGdoll                                                                                                                                                                     |
-| Tests         | Vitest, jsdom and Testing Library; Playwright for end-to-end tests ([`docs/e2e-testing.md`](docs/e2e-testing.md))                                                                                |
-| CI            | GitHub Actions: lint (ESLint), format check (Prettier), typecheck, tests and build on every pull request; Playwright e2e tests against a mock backend                                            |
+| Layer         | Choice                                                                                                                                                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Frontend      | Next.js 16 (App Router, TypeScript, `src/`), React 19, Node.js 24                                                                                                                                                                                            |
+| UI components | **MUI** (Material UI v9, styled with Emotion) for the building blocks: buttons, text fields, cards, alerts, app bar. MUI's own texts are in Norwegian bokmål (`nbNO` locale)                                                                                 |
+| Primitives    | A few of our own in `src/components/ui/` (button, dropdown menu), built on headless **Radix** components                                                                                                                                                     |
+| Styling       | **CSS Modules**: a component's layout and custom styles go in its own `*.module.css`, next to the component. MUI components are themed, not restyled, through `src/lib/mui-theme.ts`                                                                         |
+| Colours       | **Theme tokens only**: `var(--background)`, `var(--muted-foreground)`, `var(--border)` and friends, defined in `src/app/globals.css` and mirrored into the MUI palette in `src/lib/mui-theme.ts`                                                             |
+| Icons         | `lucide-react`, and `@mui/icons-material` inside MUI components                                                                                                                                                                                              |
+| Dark mode     | `next-themes`, class strategy, light / dark / system. `src/components/ThemeRegistry.tsx` keeps MUI's colour scheme in sync with it                                                                                                                           |
+| Auth          | NextAuth v4 with the Keycloak provider, against RAGdoll's Keycloak. The Keycloak token is exchanged for a RAGdoll session                                                                                                                                    |
+| Backend       | RAGdoll (Python 3, FastAPI, MongoDB, Docker Compose, `uv`, Ruff, pytest), called only from our server. It stores the agents                                                                                                                                  |
+| Database      | Our own MongoDB database, `interviewconfig`, on the shared server from `iplvr-infra`, through the `mongodb` driver (`src/server/dao/`). It stores templates, job seeker profiles and settings ([ADR 0007](docs/decisions/0007-own-database-for-app-data.md)) |
+| LLMs          | IDUN (NTNU), through RAGdoll                                                                                                                                                                                                                                 |
+| Tests         | Vitest, jsdom and Testing Library; `mongodb-memory-server` for integration tests against a real MongoDB; Playwright for end-to-end tests ([`docs/e2e-testing.md`](docs/e2e-testing.md))                                                                      |
+| CI            | GitHub Actions: lint (ESLint), format check (Prettier), typecheck, tests and build on every pull request; Playwright e2e tests against a mock backend                                                                                                        |
 
 The palette, the spacing and type scale, and the rules for using the components are in [`docs/design-guide.md`](docs/design-guide.md). Read it before writing UI code. Why the stack looks like this is recorded in [`docs/decisions/`](docs/decisions/), for example [0002: MUI with CSS Modules](docs/decisions/0002-mui-with-css-modules.md).
 
@@ -101,14 +103,15 @@ Accessibility is part of the brief: counselors are non-technical users, and the 
 
 ## Running locally
 
-The app needs three things running on your machine:
+The app needs these running on your machine:
 
-| What                    | Where it comes from                                           | URL                     |
-| ----------------------- | ------------------------------------------------------------- | ----------------------- |
-| Our frontend            | this repo, `npm run dev`                                      | <http://localhost:3000> |
-| RAGdoll backend         | the RAGdoll repo, Docker Compose                              | <http://localhost:8000> |
-| Keycloak (login)        | the RAGdoll repo, same Docker Compose                         | <http://localhost:8080> |
-| MongoDB, LibreTranslate | the RAGdoll repo, same Docker Compose (needed by the backend) | ports 27017 and 5000    |
+| What                    | Where it comes from                                                                           | URL                     |
+| ----------------------- | --------------------------------------------------------------------------------------------- | ----------------------- |
+| Our frontend            | this repo, `npm run dev`                                                                      | <http://localhost:3000> |
+| RAGdoll backend         | the RAGdoll repo, Docker Compose                                                              | <http://localhost:8000> |
+| Keycloak (login)        | the RAGdoll repo, same Docker Compose                                                         | <http://localhost:8080> |
+| MongoDB, LibreTranslate | the RAGdoll repo, same Docker Compose (needed by the backend)                                 | ports 27017 and 5000    |
+| Our database (MongoDB)  | the iplvr-infra repo, Docker Compose. Optional, see [step 3](#3-start-the-frontend-this-repo) | port 27018 (see below)  |
 
 How logging in works: our **Logg inn** button sends you to RAGdoll's Keycloak. After you sign in there,
 our server keeps Keycloak's ID token in an encrypted cookie. RAGdoll checks that token on every
@@ -117,7 +120,8 @@ own routes under `/api/*` (for example `/api/agents`), which read the token on t
 RAGdoll with it. The login code is in `src/lib/auth-options.ts`.
 
 The start page works without RAGdoll running. Logging in, `/configure`, `/test-chat` and
-`/browse-agents` need it.
+`/browse-agents` need it. Agents are stored in RAGdoll; templates, job seeker profiles and
+settings in our own database ([ADR 0007](docs/decisions/0007-own-database-for-app-data.md)).
 
 ### Prerequisites
 
@@ -133,8 +137,8 @@ The start page works without RAGdoll running. Logging in, `/configure`, `/test-c
   git checkout tdt4290/main
   ```
 
-  IMTEL's `main` lacks routes we add, such as saved templates. On it, the app starts, but those
-  features fail.
+  IMTEL's `main` lacks routes we add, such as publishing and ratings. On it, the app starts, but
+  those features fail.
 
   ```
   some-folder/
@@ -142,7 +146,10 @@ The start page works without RAGdoll running. Logging in, `/configure`, `/test-c
   └── team-tdt4290-fall-2026/
   ```
 
-- Free ports 3000, 5000, 8000, 8080 and 27017. **On macOS, port 5000 is taken by AirPlay
+- Optional, for a real database: [`iplvr-infra`](https://github.com/IMTEL/iplvr-infra) cloned next
+  to this repo too. Without it, use `DATABASE_SYSTEM=memory` (see
+  [step 3](#3-start-the-frontend-this-repo)).
+- Free ports 3000, 5000, 8000, 8080 and 27017 (and 27018 for iplvr-infra's MongoDB). **On macOS, port 5000 is taken by AirPlay
   Receiver**: turn it off in System Settings → General → AirDrop & Handoff (see
   [Troubleshooting](#troubleshooting) for another way).
 
@@ -231,6 +238,21 @@ npm install
 cp .env.example .env
 ```
 
+Templates, job seeker profiles and settings need a database. Choose one:
+
+- **No database (quickest).** Put `DATABASE_SYSTEM=memory` in `.env`. They are kept in the
+  server's memory and lost when `npm run dev` restarts. Everything else works as usual.
+- **The shared MongoDB, as on the server.** Start iplvr-infra's MongoDB as its README says
+  ("Local development"), with `INTERVIEWCONFIG_DB_PASSWORD` set in `iplvr-infra/.env` so
+  `scripts/provision.sh` creates our login. RAGdoll's MongoDB already uses port 27017, so also set
+  `MONGO_LOCAL_PORT=27018` there. Then, in our `.env`:
+
+  ```bash
+  MONGODB_URI=mongodb://interviewconfig_app:<INTERVIEWCONFIG_DB_PASSWORD>@localhost:27018/interviewconfig?authSource=interviewconfig
+  ```
+
+  The login can use only the `interviewconfig` database.
+
 Open `.env`. The values in `.env.example` already match the local RAGdoll, except:
 
 | Variable                                                   | What to do                                                                                                                                                                                                                                               |
@@ -238,6 +260,7 @@ Open `.env`. The values in `.env.example` already match the local RAGdoll, excep
 | `NEXTAUTH_SECRET`                                          | Replace with the output of `openssl rand -base64 32`. It encrypts the login cookie.                                                                                                                                                                      |
 | `RAGDOLL_OBSERVER_AGENT_ID`, `RAGDOLL_OBSERVER_ACCESS_KEY` | The shared observer agent behind «Be om tilbakemelding» in the test chat, and behind summaries of many thumbs ratings. It lives on the RAGdoll at `RAGDOLL_API_URL` (the deployed one by default). Ask the team. Its prompt is `prompts/observer.nb.md`. |
 | `IDUN_API_KEY`                                             | The project's IDUN key. Our server puts it into every agent it saves. Needed to save agents; ask the team.                                                                                                                                               |
+| `MONGODB_URI` or `DATABASE_SYSTEM`                         | Our database, as above. `.env.example` has a placeholder password, so until you choose, saving and listing templates and profiles fail.                                                                                                                  |
 
 For reference, the login settings for local testing are:
 
@@ -289,9 +312,12 @@ repeat step 3. It should still work.
 In the RAGdoll folder:
 
 ```bash
-docker compose -f docker-compose.local.yml down      # stops everything, keeps users, agents and templates
+docker compose -f docker-compose.local.yml down      # stops everything, keeps users and agents
 docker compose -f docker-compose.local.yml down -v   # also deletes all data, including the Keycloak setting from step 2
 ```
+
+In the iplvr-infra folder, `docker compose down` stops our database and keeps its data. Never add
+`-v` unless you want to delete it.
 
 ### Troubleshooting
 
@@ -307,6 +333,7 @@ docker compose -f docker-compose.local.yml down -v   # also deletes all data, in
 | Keycloak shows `HTTPS required` (or the console shows 403 from `localhost:8080`) when you log in, often while on the NTNU VPN | With the VPN on, Docker can see your requests as coming from a public address, and Keycloak only allows plain HTTP from local ones. Turn off the HTTPS requirement in your local Keycloak (it is kept until `down -v`): `docker exec ragdoll-keycloak sh -c '/opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user admin --password admin && /opt/keycloak/bin/kcadm.sh update realms/ragdoll -s sslRequired=NONE'`. Never do this on a deployed Keycloak. The admin console still needs the VPN off. |
 | "Invalid redirect uri" when logging out                                                                                       | Run `npm run keycloak:setup` (step 2).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | **Logg inn** signs you in without asking for a password after you logged out                                                  | Same as above: run `npm run keycloak:setup`. Without it, the Keycloak session is not ended.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Maler and Min profil show an error; the `npm run dev` terminal shows `Database error`                                         | Our database can't be reached. Start iplvr-infra's MongoDB and check the port in `MONGODB_URI`, or set `DATABASE_SYSTEM=memory`. `Authentication failed` means the password in `MONGODB_URI` is not `INTERVIEWCONFIG_DB_PASSWORD` from `iplvr-infra/.env`, or `scripts/provision.sh` has not run since it was set. Restart `npm run dev` after changing `.env`.                                                                                                                                                                                    |
 | `NO_SECRET` or `JWT_SESSION_ERROR` in the `npm run dev` terminal                                                              | `NEXTAUTH_SECRET` is missing from `.env`, or you changed it while logged in. Set it, restart `npm run dev` and log in again.                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ### 6. Checks
@@ -318,7 +345,8 @@ npm run check         # lint + format check + typecheck + tests, stops at the fi
 ```
 
 Or one at a time: `npm run lint` (ESLint), `npm run format:check` (Prettier), `npm run typecheck`
-(TypeScript), `npm run test` (Vitest). `npm run fix` formats the code and applies ESLint's
+(TypeScript), `npm run test` (Vitest). The tests include integration tests against a real MongoDB,
+which download `mongod` the first time ([`docs/testing.md`](docs/testing.md#running)). `npm run fix` formats the code and applies ESLint's
 automatic fixes.
 
 Never commit `.env`. The IDUN key must not appear anywhere in this repo.
@@ -345,7 +373,7 @@ src/components/ui/    low-level primitives (button, dropdown menu) built on Radi
 src/data/             built-in templates: interviewer, job (stillingsmaler) and legal templates
 src/domain/           pure logic: agent types (agentTypes/), the interviewer's prompt, summary and adaptations, templates, profiles
 src/lib/              helpers: login (auth-options.ts, session-tokens.ts), mui-theme.ts, securityHeaders.ts, utils.ts (cn)
-src/server/           server-only code: the RAGdoll adapter (ragdoll.ts), mappers, rate limit, error responses
+src/server/           server-only code: the RAGdoll adapter (ragdoll.ts), our database's DAOs (dao/), mappers, rate limit, error responses
 ```
 
 Conventions worth knowing before adding code:

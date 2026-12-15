@@ -67,7 +67,7 @@ flow they cover.
 
 ## How the tests run
 
-You don't need Docker, RAGdoll, Keycloak, `.env` or the IDUN key. `npm run test:e2e` starts two
+You don't need Docker, RAGdoll, Keycloak, MongoDB, `.env` or the IDUN key. `npm run test:e2e` starts two
 servers itself (`webServer` in `playwright.config.ts`), runs the tests and stops them again:
 
 | Server       | Port | What it is                                                                            |
@@ -76,7 +76,9 @@ servers itself (`webServer` in `playwright.config.ts`), runs the tests and stops
 | The app      | 3100 | `npm run build && next start`, a production build with every variable set to the mock |
 
 The app gets its environment variables from `playwright.config.ts`, and they win over `.env`. So
-the e2e tests never touch your local RAGdoll or the real IDUN, even if `.env` is filled in.
+the e2e tests never touch your local RAGdoll, your database or the real IDUN, even if `.env` is
+filled in. `DATABASE_SYSTEM=memory` there keeps templates, job seeker profiles and settings in the
+app's own memory instead of MongoDB, lost when the app stops.
 
 The app runs on 3100, not 3000, so you can keep `npm run dev` running while you test. It is a
 production build because Next.js does not allow a second `next dev` in the same project. The
@@ -93,14 +95,16 @@ next run tests an old build.
 ## The mock backend
 
 `e2e/support/mock-backend.mjs` answers the same requests as Keycloak and RAGdoll, with the same
-shapes, and keeps everything in memory. It uses only Node built-ins.
+shapes, and keeps everything in memory. It uses only Node built-ins. Like the real RAGdoll `main`,
+it has no `/templates`, `/profiles` or `/user-settings`: the app keeps those in its own database,
+here the in-memory DAOs ([ADR 0007](decisions/0007-own-database-for-app-data.md)).
 
 - **Login**: the mock Keycloak has no password form. Clicking **Logg inn** goes through the real
   NextAuth flow (redirect, code, signed ID token) and comes straight back, logged in as a **new
   user** called «Test Bruker N». Like the real RAGdoll, the mock takes Keycloak's ID token as the
   Bearer token on every request: it checks the signature, the audience and the expiry, and keeps no
   session of its own. An expired ID token is refreshed at the mock Keycloak's token endpoint.
-- **Every login is a new user**, with no agents, templates or profiles. So each test starts from
+- **Every login is a new user** (a new Keycloak `sub`), with no agents, templates or profiles. So each test starts from
   an empty account, and tests running in parallel never see each other's data. A test that needs
   data creates it, through the UI or through our own API with the helpers in
   `e2e/support/data.ts` (`createAgent`, `publishAgent`, `createTemplate`, `createProfile`).

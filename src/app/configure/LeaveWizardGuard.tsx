@@ -9,6 +9,8 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
 
+import { withoutBasePath } from '@/lib/basePath';
+
 import { DRAFT_SAVED_FLASH, setAgentsFlash } from '../browse-agents/flash';
 
 /**
@@ -25,14 +27,16 @@ export function leavesWizard(href: string, origin: string): boolean {
     return false;
   }
   if (url.origin !== new URL(origin).origin) return true;
-  if (url.pathname === '/configure' || url.pathname.startsWith('/configure/')) return false;
-  if (url.pathname === '/help' || url.pathname.startsWith('/help/')) return false;
+  const path = withoutBasePath(url.pathname);
+  if (path === '/configure' || path.startsWith('/configure/')) return false;
+  if (path === '/help' || path.startsWith('/help/')) return false;
   if (url.searchParams.has('returnTo')) return false;
   return true;
 }
 
+/** The link's target as an app path, for router.push (which adds the base path itself). */
 function pathFromAnchor(anchor: HTMLAnchorElement): string {
-  return `${anchor.pathname}${anchor.search}${anchor.hash}`;
+  return `${withoutBasePath(anchor.pathname)}${anchor.search}${anchor.hash}`;
 }
 
 /**

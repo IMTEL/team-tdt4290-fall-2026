@@ -3,6 +3,8 @@
  * counsellor picks one of these. The images are in public/avatars/, and only the id is saved with
  * the agent (see storedAnswers.ts).
  */
+import { withBasePath } from '@/lib/basePath';
+
 export const AVATARS = [
   // English translation of the labels: Robot, Owl, Fox, Cat, Bear, Penguin, Star, Sun
   { id: 'robot', label: 'Robot' },
@@ -18,7 +20,7 @@ export const AVATARS = [
 export type AvatarId = (typeof AVATARS)[number]['id'];
 
 /** The image for an agent that has no avatar, or one that is no longer in the list. */
-export const DEFAULT_AVATAR_SRC = '/avatars/default.svg';
+export const DEFAULT_AVATAR_SRC = withBasePath('/avatars/default.svg');
 
 // English translation: Default avatar
 export const DEFAULT_AVATAR_LABEL = 'Standard';
@@ -36,9 +38,9 @@ export function cleanAvatar(value: unknown): AvatarId | null {
   return isAvatarId(value) ? value : null;
 }
 
-/** The path of the avatar's image, or the default image when there is no avatar. */
+/** The path of the avatar's image (under the base path), or the default image when there is no avatar. */
 export function avatarSrc(avatar: string | null | undefined): string {
-  return isAvatarId(avatar) ? `/avatars/${avatar}.svg` : DEFAULT_AVATAR_SRC;
+  return isAvatarId(avatar) ? withBasePath(`/avatars/${avatar}.svg`) : DEFAULT_AVATAR_SRC;
 }
 
 /** What the avatar is called for screen readers. */

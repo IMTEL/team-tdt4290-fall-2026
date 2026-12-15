@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fromRagdollProfile, parseNewProfile, toRagdollProfile } from './profileMapper';
+import { fromStoredProfile, parseNewProfile, toStoredProfile } from './profileMapper';
 
 const profile = {
   label: 'Profil A',
@@ -52,10 +52,10 @@ describe('parseNewProfile', () => {
   });
 });
 
-describe('toRagdollProfile and fromRagdollProfile', () => {
+describe('toStoredProfile and fromStoredProfile', () => {
   it('stores the profile with RAGdoll’s field names, and reads it back', () => {
     const parsed = parseNewProfile(profile)!;
-    const stored = toRagdollProfile(parsed);
+    const stored = toStoredProfile(parsed);
 
     expect(stored).toEqual({
       label: 'Profil A',
@@ -67,17 +67,17 @@ describe('toRagdollProfile and fromRagdollProfile', () => {
       practice_areas: ['Mestre nervøsitet'],
       notes: 'notat',
     });
-    expect(fromRagdollProfile({ ...stored, id: 'profile-1' })).toEqual({
+    expect(fromStoredProfile({ ...stored, id: 'profile-1' })).toEqual({
       ...parsed,
       id: 'profile-1',
     });
   });
 
   it('reads a choice it does not know as not given', () => {
-    const stored = { ...toRagdollProfile(parseNewProfile(profile)!), id: 'profile-1' };
+    const stored = { ...toStoredProfile(parseNewProfile(profile)!), id: 'profile-1' };
 
     expect(
-      fromRagdollProfile({ ...stored, age_range: '33', experience_level: 'lots' }),
+      fromStoredProfile({ ...stored, age_range: '33', experience_level: 'lots' }),
     ).toMatchObject({ ageRange: null, experienceLevel: null });
   });
 });

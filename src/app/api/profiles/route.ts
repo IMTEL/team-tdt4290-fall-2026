@@ -1,46 +1,35 @@
 import type { NextRequest } from 'next/server';
 
-import { getSessionToken } from '@/lib/session-tokens';
-import { ragdollErrorResponse } from '@/server/errorResponse';
-import { fromRagdollProfile, parseNewProfile, toRagdollProfile } from '@/server/profileMapper';
-import { createProfile, listProfiles } from '@/server/ragdoll';
+import { getDaos } from '@/server/dao';
+import { databaseErrorResponse } from '@/server/errorResponse';
+import { fromStoredProfile, parseNewProfile, toStoredProfile } from '@/server/profileMapper';
+import { readBody, requireUserId } from '@/server/routeHelpers';
 
-/** Lists the logged-in counsellor's job seeker profiles. Nobody else can see them. */
+/** Lists the logged-in counsellor's job seeker profiles, most recently changed first. Nobody else can see them. */
 export async function GET(req: NextRequest) {
-  const sessionToken = await getSessionToken(req);
-  if (!sessionToken) {
-    return Response.json({ error: 'Not signed in' }, { status: 401 });
-  }
+  const user = await requireUserId(req);
+  if ('response' in user) return user.response;
 
   try {
-    const profiles = (await listProfiles(sessionToken)).map(fromRagdollProfile);
+    const profiles = (await getDaos().profiles.list(user.userId)).map(fromStoredProfile);
     return Response.json({ profiles });
   } catch (error) {
-    return ragdollErrorResponse(error);
+    return databaseErrorResponse(error);
   }
 }
 
 /** Saves a new job seeker profile, owned by the logged-in counsellor. Returns it with its id. */
 export async function POST(req: NextRequest) {
-  const sessionToken = await getSessionToken(req);
-  if (!sessionToken) {
-    return Response.json({ error: 'Not signed in' }, { status: 401 });
-  }
+  const user = await requireUserId(req);
+  if ('response' in user) return user.response;
 
-  let profile;
-  try {
-    profile = parseNewProfile(await req.json());
-  } catch {
-    return Response.json({ error: 'Invalid JSON' }, { status: 400 });
-  }
-  if (!profile) {
-    return Response.json({ error: 'Invalid profile' }, { status: 400 });
-  }
+  const body = await readBody(req, parseNewProfile, 'Invalid profile');
+  if ('response' in body) return body.response;
 
   try {
-    const stored = await createProfile(sessionToken, toRagdollProfile(profile));
-    return Response.json({ profile: fromRagdollProfile(stored) }, { status: 201 });
+    const stored = await getDaos().profiles.create(user.userId, toStoredProfile(body.value));
+    return Response.json({ profile: fromStoredProfile(stored) }, { status: 201 });
   } catch (error) {
-    return ragdollErrorResponse(error);
+    return databaseErrorResponse(error);
   }
 }

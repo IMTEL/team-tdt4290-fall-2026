@@ -1,47 +1,43 @@
 import type { NextRequest } from 'next/server';
 
-import { getSessionToken } from '@/lib/session-tokens';
-import { ragdollErrorResponse } from '@/server/errorResponse';
-import { getUserSettings, saveUserSettings } from '@/server/ragdoll';
+import { getDaos, type UserSettings } from '@/server/dao';
+import { databaseErrorResponse } from '@/server/errorResponse';
+import { readBody, requireUserId } from '@/server/routeHelpers';
 
 /** The logged-in counsellor's settings for this app. Empty if none are saved. */
 export async function GET(req: NextRequest) {
-  const sessionToken = await getSessionToken(req);
-  if (!sessionToken) {
-    return Response.json({ error: 'Not signed in' }, { status: 401 });
-  }
+  const user = await requireUserId(req);
+  if ('response' in user) return user.response;
 
   try {
-    return Response.json({ settings: await getUserSettings(sessionToken) });
+    return Response.json({ settings: await getDaos().userSettings.get(user.userId) });
   } catch (error) {
-    return ragdollErrorResponse(error);
+    return databaseErrorResponse(error);
   }
 }
 
+/** `settings` from the body, if it is a JSON object. */
+function parseSettings(body: unknown): UserSettings | null {
+  const settings = (body as { settings?: unknown } | null)?.settings;
+  return typeof settings === 'object' && settings !== null && !Array.isArray(settings)
+    ? (settings as UserSettings)
+    : null;
+}
+
 /**
- * Replaces the logged-in counsellor's settings. No settings are defined yet, so any JSON object
- * is accepted; RAGdoll limits the size.
+ * Replaces the logged-in counsellor's settings. Any JSON object is accepted, up to
+ * MAX_SETTINGS_BYTES (413 if larger).
  */
 export async function PUT(req: NextRequest) {
-  const sessionToken = await getSessionToken(req);
-  if (!sessionToken) {
-    return Response.json({ error: 'Not signed in' }, { status: 401 });
-  }
+  const user = await requireUserId(req);
+  if ('response' in user) return user.response;
 
-  let settings: unknown;
-  try {
-    settings = (await req.json())?.settings;
-  } catch {
-    return Response.json({ error: 'Invalid JSON' }, { status: 400 });
-  }
-  if (typeof settings !== 'object' || settings === null || Array.isArray(settings)) {
-    return Response.json({ error: 'Invalid settings' }, { status: 400 });
-  }
+  const body = await readBody(req, parseSettings, 'Invalid settings');
+  if ('response' in body) return body.response;
 
   try {
-    const saved = await saveUserSettings(sessionToken, settings as Record<string, unknown>);
-    return Response.json({ settings: saved });
+    return Response.json({ settings: await getDaos().userSettings.save(user.userId, body.value) });
   } catch (error) {
-    return ragdollErrorResponse(error);
+    return databaseErrorResponse(error);
   }
 }

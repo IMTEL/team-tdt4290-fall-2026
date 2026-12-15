@@ -23,6 +23,9 @@
 - Each test may take up to 15 seconds (`testTimeout` in `vitest.config.mts`). MUI forms in jsdom
   are slow when many test files run at once, and the default of 5 seconds made tests time out on
   busy machines.
+- [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server) starts a real
+  `mongod` for the integration tests of our database. The version is pinned in `package.json`
+  (`config.mongodbMemoryServer`, 7.0.14).
 - [Playwright](https://playwright.dev/) runs end-to-end tests in real browsers
   (`npm run test:e2e`). Setup, running and writing them: [`e2e-testing.md`](e2e-testing.md).
 
@@ -34,8 +37,19 @@ npm run test:watch  # re-run on every save while you work
 npm run check       # lint + format check + typecheck + tests: run this before pushing
 ```
 
+`npm run test` includes the integration tests against a real MongoDB (see
+[Our database](#our-database)). The first run downloads `mongod` once and caches it, so it needs the
+network and takes a while; later runs start it in a few seconds. To run
+only them:
+
+```bash
+npx vitest run src/server/dao src/app/api/storage.integration.test.ts
+```
+
+If the download is blocked, set `MONGOMS_SYSTEM_BINARY` to the path of a local `mongod` 7.0.
+
 CI runs lint, format check, typecheck, tests and build on every pull request
-(`.github/workflows/ci.yml`), and the end-to-end tests in three browsers
+(`.github/workflows/ci.yml`, which caches the downloaded `mongod`), and the end-to-end tests in three browsers
 (`.github/workflows/playwright.yml`). `npm run check` is the same as `ci.yml` minus the build.
 
 ## Where tests live
@@ -46,6 +60,22 @@ Next to the code they test, named `*.test.ts` or `*.test.tsx`, e.g.
 Test behaviour through the public interface: render the component, interact with it, assert on
 what the user sees. Avoid asserting on internal state, class names or private helpers. Nothing
 calls the real RAGdoll: tests replace `fetch`, the RAGdoll adapter or the login with a mock.
+Route tests for templates, profiles and settings use the in-memory DAOs (`setDaosForTests`);
+only the integration tests below start a real MongoDB.
+
+### Our database
+
+Integration tests, named `*.integration.test.ts`, run against a real `mongod` with login
+required, set up like the shared server in iplvr-infra: the app logs in as `interviewconfig_app`,
+which may only use `interviewconfig` (`src/server/dao/testMongo.ts`).
+
+- `src/server/dao/daoContract.ts` is one set of tests every DAO implementation must pass: saving,
+  listing, changing and deleting, one owner never seeing another's records, and the size limits.
+  `memory.test.ts` runs it against the in-memory DAOs and `mongo.integration.test.ts` against
+  MongoDB, which also checks that the app's login can't read another app's database.
+- `src/app/api/storage.integration.test.ts` runs the real routes for templates, profiles and
+  settings end to end, through `getDaos()` and `MONGODB_URI` as in production. Only the login is
+  faked.
 
 ## What is covered so far
 
@@ -61,7 +91,7 @@ file next to the code. When you add a test file, check that its area below still
 | Agent types and prompts    | `src/domain/agentTypes/`, `src/domain/interviewerPrompt`, `interviewerAdaptations`, `interviewerSummary`, `difficulty`, `agentName`                                                      | Every registered type has a label, unique fields, presets that name its own fields, and a prompt, roles and name; answers are stored with type and version, and old agents read as interviewers; every rule in «Slik former svarene dine agenten» is also in the prompt                                                                                                                                     |
 | Agents: list and details   | `src/app/browse-agents/`, `src/components/agents/`, `src/domain/agentList`, `agentFilters`, `agentStatus`, `avatars`, `advancedSettings`, `publication`                                  | Cards, sections, search and filters; draft cards; the details page with summary, answers, advanced settings and prompt tabs; editing, cloning, deleting, publishing and hiding; model and temperature checks; the public name and description limits                                                                                                                                                        |
 | Test chat and observer     | `src/app/test-chat/`, `src/components/chat/`, `src/domain/observerFeedback`, `interviewerFeedbackPrompt`, `src/server/feedbackMapper`, `feedbackPrompt`                                  | Sending only `role` and `content`, retry without repeating the message, aborting when the page is left; rating a reply and undoing it; the observer's lines parsed, invented quotes dropped, points paired with the interviewer's question; the ratings written into the interviewer's prompt, summarised by the observer when there are many, and removed when every rating is undone                      |
-| Templates                  | `src/app/templates/`, `src/app/create-template/`, `src/components/templates/`, `src/domain/templateCatalog`, `workplaceTemplate`, `src/server/templateMapper`, `workplaceTemplateMapper` | The Maler page and its sections; forms for intervjuer-, stillings- and bransjemaler with limits; built-in templates are read only; saving, editing and deleting own ones; only our own template types are read back from RAGdoll                                                                                                                                                                            |
+| Templates                  | `src/app/templates/`, `src/app/create-template/`, `src/components/templates/`, `src/domain/templateCatalog`, `workplaceTemplate`, `src/server/templateMapper`, `workplaceTemplateMapper` | The Maler page and its sections; forms for intervjuer-, stillings- and bransjemaler with limits; built-in templates are read only; saving, editing and deleting own ones; each kind's routes only read and change templates of that kind                                                                                                                                                                    |
 | Job seeker profiles        | `src/app/profiles/`, `src/components/profiles/`, `src/domain/jobSeekerProfile`, `src/server/profileMapper`                                                                               | The forms, list and detail page; the Jobbsøker answer has every filled-in field but never the notes or the label                                                                                                                                                                                                                                                                                            |
 | Legal templates            | `src/app/legal-templates/`, `src/components/legalTemplates/`, `src/data/legal-templates`, `src/domain/legalTemplate`, `src/server/legalTemplateMapper`                                   | The standard template has every Norwegian paragraph with a source; a new interviewer starts with it; old per-paragraph ticks still count as the standard template; an own template saves only the ticked paragraphs and the extra rule                                                                                                                                                                      |
 | Min profil                 | `src/app/profile/`, `src/domain/counsellorProfile`, `src/app/api/user-settings/`                                                                                                         | Name, email and picture fall back to the login, a picture must be one of ours or an image, and saving keeps the other settings                                                                                                                                                                                                                                                                              |
@@ -75,7 +105,7 @@ The end-to-end tests in a real browser are listed in
 Not covered by automated tests:
 
 - Integration with a real RAGdoll, Keycloak and IDUN: the tests mock RAGdoll, and the end-to-end
-  tests use a mock backend. The [manual end-to-end check](#manual-end-to-end-check) covers it.
+  tests use a mock backend and the in-memory DAOs. The [manual end-to-end check](#manual-end-to-end-check) covers it.
 - Visual appearance and responsive layout. Contrast and other WCAG rules are checked by axe in the
   end-to-end tests; the rest is checked by hand.
 - How the agents behave (one question at a time, in Norwegian, staying in role) depends on the
@@ -87,8 +117,8 @@ Run this before a demo, and after changes to login, the interviewer wizard or sa
 real RAGdoll, Keycloak and IDUN, so it catches what the mocked tests cannot: a wrong environment
 variable or a changed RAGdoll API.
 
-Before you start: RAGdoll runs locally and `.env` is filled in as described in the README
-(including `IDUN_API_KEY`). Restart `npm run dev` after changing `.env`.
+Before you start: RAGdoll and iplvr-infra's MongoDB run locally and `.env` is filled in as
+described in the README (including `IDUN_API_KEY` and `MONGODB_URI`). Restart `npm run dev` after changing `.env`.
 
 | #   | Do this                                                                                                                             | You should see                                                                                                                      |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -113,12 +143,13 @@ antall spørsmål, oppfølging).
 ## Manual check: job seeker templates
 
 Run this after changes to jobbsøkermaler (`/profiles`), the Jobbsøker step on `/configure`, or how
-`Jobbsøker` is stored on an agent. The unit tests mock RAGdoll, so only this shows that the mal is
-stored, that notes never reach an agent, and that one counselor cannot see another's maler.
+`Jobbsøker` is stored on an agent. It shows, in the real app, that the mal is stored, that notes
+never reach an agent, and that one counselor cannot see another's maler.
 
 Before you start:
 
-- RAGdoll exposes the profile endpoints with experience and practice areas.
+- RAGdoll and iplvr-infra's MongoDB run, and `MONGODB_URI` in `.env` is set (not
+  `DATABASE_SYSTEM=memory`, which forgets the maler on restart).
 - You can log in as two users (`test@example.com` / `test`, and one you register yourself).
 - Jobbsøkermaler are not in the navbar; open `/profiles` directly or via **Maler** → Jobbsøkermaler
   / **Administrer maler** from the wizard.
@@ -151,13 +182,13 @@ Use a mal on `/configure` (log in as the first user again):
 
 Delete and failures:
 
-| #   | Do this                                                                                                       | You should see                                                                                     |
-| --- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| 17  | On `/profiles`, click **Slett** on Profil A, then **Avbryt**                                                  | The dialog closes and the mal is still there                                                       |
-| 18  | Click **Slett** again, then **Slett** in the dialog                                                           | The card disappears, and stays gone after a reload                                                 |
-| 19  | Open the agent from step 12                                                                                   | Unchanged: the **Jobbsøker** line is still there                                                   |
-| 20  | Make a new mal, choose it on the Jobbsøker step, delete it in another tab, then **Publiser** in the first tab | A Norwegian error (or missing-mal behaviour), not a crash or a technical message                   |
-| 21  | Stop RAGdoll. Fill in a new mal and save; then reload `/profiles`                                             | A Norwegian error, and the form keeps what you typed; the list shows an error instead of the cards |
+| #   | Do this                                                                                                               | You should see                                                                                     |
+| --- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 17  | On `/profiles`, click **Slett** on Profil A, then **Avbryt**                                                          | The dialog closes and the mal is still there                                                       |
+| 18  | Click **Slett** again, then **Slett** in the dialog                                                                   | The card disappears, and stays gone after a reload                                                 |
+| 19  | Open the agent from step 12                                                                                           | Unchanged: the **Jobbsøker** line is still there                                                   |
+| 20  | Make a new mal, choose it on the Jobbsøker step, delete it in another tab, then **Publiser** in the first tab         | A Norwegian error (or missing-mal behaviour), not a crash or a technical message                   |
+| 21  | Stop the database (`docker compose stop mongodb` in iplvr-infra). Fill in a new mal and save; then reload `/profiles` | A Norwegian error, and the form keeps what you typed; the list shows an error instead of the cards |
 
 If step 13 shows an empty or wrong **Jobbsøker** line, the wizard did not attach the mal: check
 that you selected it on the Jobbsøker step before **Publiser**, and that `sources.jobbsoker` is in

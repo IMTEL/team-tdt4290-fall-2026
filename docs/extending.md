@@ -215,7 +215,7 @@ The first three rows go away with the change in
 
 Every counselor may use every type. To limit that, change `listAccessibleAgentTypes` in
 `registry.ts`; the type chooser, the template form and the template routes all ask there. Where
-such access would be stored (RAGdoll user settings or Keycloak roles) is not decided yet.
+such access would be stored (the user settings in our database or Keycloak roles) is not decided yet.
 
 ### 7. Tests and docs
 
@@ -307,17 +307,18 @@ the app, under **Maler**. Built-in ones are only needed for things every counsel
 
 ## Add a new kind of saved template
 
-Stillingsmaler and bransjemaler are stored in RAGdoll's `templates` collection, each with its own
-RAGdoll `type`, and share the same route code. To add another kind of template the counselor
+Stillingsmaler and bransjemaler are stored in the `templates` collection of our own database
+([ADR 0007](decisions/0007-own-database-for-app-data.md)), each with its own `type`, and share the
+same route code. To add another kind of template the counselor
 saves, copy the stillingsmal:
 
 1. **The domain type**: in `src/domain/`, the template's shape and its limits. See
    `src/domain/workplaceTemplate.ts`.
 2. **The mapper**: a `SavedTemplateKind` (from `src/server/savedTemplateRoutes.ts`) with a new
-   RAGdoll `type`, and `parse` (checks a request body), `toRagdoll` and `fromRagdoll`. See
+   `type`, and `parse` (checks a request body), `toStored` and `fromStored`. See
    `jobTemplateKind` and `parseNewJobTemplate` in `src/server/workplaceTemplateMapper.ts`.
-   `fromRagdoll` must return null for anything of another type, so the routes never touch other
-   templates.
+   `fromStored` must return null for anything of another type; the routes also check the type,
+   so they never touch other templates.
 3. **The routes**: two files, which only call the shared helpers:
 
    ```ts
@@ -330,10 +331,17 @@ saves, copy the stillingsmal:
 4. **The browser side**: fetch and save functions next to `src/components/templates/workplaceApi.ts`,
    a form, and pages under `src/app/templates/` (list card, `new`, details, `edit`). Add the card
    to **Maler** in `TemplateLibrary.tsx` (and `src/domain/templateCatalog.ts`).
-5. **Tests**: route tests (copy `src/app/api/job-templates/route.test.ts`), mapper tests, and an
-   e2e test. The mock backend already stores templates of any type.
+5. **Tests**: route tests (copy `src/app/api/job-templates/route.test.ts`, which uses the
+   in-memory DAOs), mapper tests, a case in `src/app/api/storage.integration.test.ts`, and an e2e
+   test. The DAOs already store templates of any type.
 
-RAGdoll needs no change for a new template type.
+Neither RAGdoll nor the database needs a change for a new template type.
+
+Something that is not a template, a new kind of record, needs its own DAO: an interface in
+`src/server/dao/types.ts` whose every method takes the owner, the MongoDB implementation in
+`mongo.ts` (with an index on `owner_id`), the in-memory one in `memory.ts`, and tests in
+`daoContract.ts`, so both are checked the same way. Routes get the owner with `requireUserId`
+(`src/server/routeHelpers.ts`) and answer `databaseErrorResponse(error)` when the DAO throws.
 
 ## Add a page
 

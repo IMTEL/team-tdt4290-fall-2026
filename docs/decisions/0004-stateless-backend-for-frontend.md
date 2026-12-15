@@ -1,6 +1,7 @@
 # 0004. Our server is a stateless backend for the frontend; RAGdoll stores everything
 
-- **Status:** Accepted
+- **Status:** Accepted. Where we store data is replaced by
+  [0007](0007-own-database-for-app-data.md): templates, profiles and settings are in our own database.
 - **Date:** 2026-09-30
 - **Issues:** #26, #43
 

@@ -8,7 +8,7 @@ import {
   type NewIndustryTemplate,
   type NewJobTemplate,
 } from '@/domain/workplaceTemplate';
-import type { NewRagdollTemplate, RagdollTemplate } from './ragdoll';
+import type { NewStoredTemplate, StoredTemplate } from './dao';
 import type { SavedTemplateKind } from './savedTemplateRoutes';
 
 /** The text without spaces at the ends, or null if it is empty, not text or too long. */
@@ -37,7 +37,7 @@ function cleanTasks(value: unknown): string[] | null {
 
 /**
  * The stillingsmal from a request body, with spaces trimmed. Null if a field is missing, empty or
- * too long. Only these fields are kept, so the browser can't store anything else in RAGdoll.
+ * too long. Only these fields are kept, so the browser can't store anything else in our database.
  */
 export function parseNewJobTemplate(body: unknown): NewJobTemplate | null {
   if (typeof body !== 'object' || body === null) return null;
@@ -55,8 +55,8 @@ export function parseNewJobTemplate(body: unknown): NewJobTemplate | null {
   return { title, industry, sector: b.sector, description, tasks, jobDescription };
 }
 
-/** The stillingsmal as we store it in RAGdoll's templates. */
-export function toRagdollJobTemplate(template: NewJobTemplate): NewRagdollTemplate {
+/** The stillingsmal as we store it in our database. */
+export function toStoredJobTemplate(template: NewJobTemplate): NewStoredTemplate {
   return {
     type: JOB_TEMPLATE_TYPE,
     name: template.title,
@@ -71,10 +71,10 @@ export function toRagdollJobTemplate(template: NewJobTemplate): NewRagdollTempla
 }
 
 /**
- * The stillingsmal from what RAGdoll stores, or null if it is a template of another type or its
+ * The stillingsmal from what is stored, or null if it is a template of another type or its
  * content has the wrong shape.
  */
-export function fromRagdollJobTemplate(stored: RagdollTemplate): JobTemplate | null {
+export function fromStoredJobTemplate(stored: StoredTemplate): JobTemplate | null {
   if (stored.type !== JOB_TEMPLATE_TYPE) return null;
   const { industry, sector, tasks, jobDescription } = stored.content;
   if (typeof industry !== 'string' || !industry || !isSector(sector)) return null;
@@ -112,8 +112,8 @@ export function parseNewIndustryTemplate(body: unknown): NewIndustryTemplate | n
   return { name, description, context: context.trim() };
 }
 
-/** The bransjemal as we store it in RAGdoll's templates. */
-export function toRagdollIndustryTemplate(template: NewIndustryTemplate): NewRagdollTemplate {
+/** The bransjemal as we store it in our database. */
+export function toStoredIndustryTemplate(template: NewIndustryTemplate): NewStoredTemplate {
   return {
     type: INDUSTRY_TEMPLATE_TYPE,
     name: template.name,
@@ -123,10 +123,10 @@ export function toRagdollIndustryTemplate(template: NewIndustryTemplate): NewRag
 }
 
 /**
- * The bransjemal from what RAGdoll stores, or null if it is a template of another type. One saved
+ * The bransjemal from what is stored, or null if it is a template of another type. One saved
  * before bransjemaler had a text for the interviewer gets an empty one.
  */
-export function fromRagdollIndustryTemplate(stored: RagdollTemplate): IndustryTemplate | null {
+export function fromStoredIndustryTemplate(stored: StoredTemplate): IndustryTemplate | null {
   if (stored.type !== INDUSTRY_TEMPLATE_TYPE || !stored.name) return null;
   const { context } = stored.content;
   return {
@@ -141,14 +141,14 @@ export function fromRagdollIndustryTemplate(stored: RagdollTemplate): IndustryTe
 export const jobTemplateKind: SavedTemplateKind<NewJobTemplate, JobTemplate> = {
   type: JOB_TEMPLATE_TYPE,
   parse: parseNewJobTemplate,
-  toRagdoll: toRagdollJobTemplate,
-  fromRagdoll: fromRagdollJobTemplate,
+  toStored: toStoredJobTemplate,
+  fromStored: fromStoredJobTemplate,
 };
 
 /** Bransjemaler, for the routes under /api/industry-templates. */
 export const industryTemplateKind: SavedTemplateKind<NewIndustryTemplate, IndustryTemplate> = {
   type: INDUSTRY_TEMPLATE_TYPE,
   parse: parseNewIndustryTemplate,
-  toRagdoll: toRagdollIndustryTemplate,
-  fromRagdoll: fromRagdollIndustryTemplate,
+  toStored: toStoredIndustryTemplate,
+  fromStored: fromStoredIndustryTemplate,
 };

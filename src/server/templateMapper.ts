@@ -1,8 +1,9 @@
 import { TEMPLATE_LIMITS as LIMITS, type AgentTemplate } from '@/data/templates';
 import { getTemplateAgentType } from '@/domain/agentTypes/registry';
-import type { NewRagdollTemplate, RagdollTemplate } from './ragdoll';
+import type { NewStoredTemplate, StoredTemplate } from './dao';
+import type { TemplateKind } from './savedTemplateRoutes';
 
-/** A template the counsellor wants to save. It gets its id from RAGdoll. */
+/** A template the counsellor wants to save. It gets its id from our database. */
 export type NewAgentTemplate = Omit<AgentTemplate, 'id'>;
 
 function cleanText(value: unknown, max: number): string | null {
@@ -14,7 +15,7 @@ function cleanText(value: unknown, max: number): string | null {
 /**
  * The template from a request body, with spaces trimmed. Null if a field is missing, empty or too
  * long, or the agent type is not one the counsellor can make templates for. Only these fields are
- * kept, so the browser can't store anything else in RAGdoll.
+ * kept, so the browser can't store anything else in our database.
  */
 export function parseNewTemplate(body: unknown): NewAgentTemplate | null {
   if (typeof body !== 'object' || body === null) return null;
@@ -41,8 +42,8 @@ export function parseNewTemplate(body: unknown): NewAgentTemplate | null {
   };
 }
 
-/** The template as we store it in RAGdoll. */
-export function toRagdollTemplate(template: NewAgentTemplate): NewRagdollTemplate {
+/** The template as we store it in our database. */
+export function toStoredTemplate(template: NewAgentTemplate): NewStoredTemplate {
   return {
     // RAGdoll's type is the agent type, so templates can be listed by it.
     type: template.agentType,
@@ -53,11 +54,11 @@ export function toRagdollTemplate(template: NewAgentTemplate): NewRagdollTemplat
 }
 
 /**
- * The template from what RAGdoll stores, or null if its type is not an agent type the counsellor
+ * The template from what is stored, or null if its type is not an agent type the counsellor
  * can use templates for (other apps' templates have other types), or its content has the wrong
  * shape. Templates saved before agent types had the type "interviewer", the interviewer's id.
  */
-export function fromRagdollTemplate(stored: RagdollTemplate): AgentTemplate | null {
+export function fromStoredTemplate(stored: StoredTemplate): AgentTemplate | null {
   const definition = getTemplateAgentType(stored.type);
   if (!definition) return null;
   const { focus, persona } = stored.content;
@@ -73,3 +74,13 @@ export function fromRagdollTemplate(stored: RagdollTemplate): AgentTemplate | nu
     persona,
   };
 }
+
+/**
+ * Intervjuermaler, for the routes under /api/templates/[templateId]. They span one stored type per
+ * agent type, so the list route has its own code.
+ */
+export const agentTemplateKind: TemplateKind<NewAgentTemplate, AgentTemplate> = {
+  parse: parseNewTemplate,
+  toStored: toStoredTemplate,
+  fromStored: fromStoredTemplate,
+};

@@ -1,6 +1,7 @@
 import type { Account, AuthOptions } from 'next-auth';
 import type { JWT } from 'next-auth/jwt';
 import KeycloakProvider from 'next-auth/providers/keycloak';
+import { withBasePath } from '@/lib/basePath';
 
 declare module 'next-auth/jwt' {
   interface JWT {
@@ -114,5 +115,6 @@ export const authOptions: AuthOptions = {
       return session;
     },
   },
-  pages: { signIn: '/login', error: '/login' },
+  // NextAuth redirects to these as they are, so they need the base path.
+  pages: { signIn: withBasePath('/login'), error: withBasePath('/login') },
 };

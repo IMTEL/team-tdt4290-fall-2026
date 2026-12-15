@@ -4,7 +4,8 @@ import {
   type LegalTemplate,
   type NewLegalTemplate,
 } from '@/domain/legalTemplate';
-import type { NewRagdollTemplate, RagdollTemplate } from './ragdoll';
+import type { NewStoredTemplate, StoredTemplate } from './dao';
+import type { SavedTemplateKind } from './savedTemplateRoutes';
 
 /** The text without spaces at the ends, or null if it is empty, not text or too long. */
 function cleanText(value: unknown, max: number): string | null {
@@ -15,7 +16,7 @@ function cleanText(value: unknown, max: number): string | null {
 
 /**
  * The legal template from a request body, with spaces trimmed. Null if a field is missing, empty
- * or too long. Only these fields are kept, so the browser can't store anything else in RAGdoll.
+ * or too long. Only these fields are kept, so the browser can't store anything else in our database.
  */
 export function parseNewLegalTemplate(body: unknown): NewLegalTemplate | null {
   if (typeof body !== 'object' || body === null) return null;
@@ -38,8 +39,8 @@ function parseSourceIds(value: unknown): string[] {
   return new Set(ids).size === ids.length ? ids : [];
 }
 
-/** The legal template as we store it in RAGdoll's templates. */
-export function toRagdollLegalTemplate(template: NewLegalTemplate): NewRagdollTemplate {
+/** The legal template as we store it in our database. */
+export function toStoredLegalTemplate(template: NewLegalTemplate): NewStoredTemplate {
   return {
     type: LEGAL_TEMPLATE_TYPE,
     name: template.title,
@@ -52,10 +53,10 @@ export function toRagdollLegalTemplate(template: NewLegalTemplate): NewRagdollTe
 }
 
 /**
- * The legal template from what RAGdoll stores, or null if it is a template of another type (an
+ * The legal template from what is stored, or null if it is a template of another type (an
  * agent type's, or another app's) or its content has the wrong shape.
  */
-export function fromRagdollLegalTemplate(stored: RagdollTemplate): LegalTemplate | null {
+export function fromStoredLegalTemplate(stored: StoredTemplate): LegalTemplate | null {
   if (stored.type !== LEGAL_TEMPLATE_TYPE) return null;
   const { text } = stored.content;
   if (typeof text !== 'string' || !text) return null;
@@ -70,3 +71,12 @@ export function fromRagdollLegalTemplate(stored: RagdollTemplate): LegalTemplate
     ...(sourceIds.length > 0 ? { sourceIds } : {}),
   };
 }
+
+/** Lovverk, for the routes under /api/legal-templates. */
+export const legalTemplateKind: SavedTemplateKind<NewLegalTemplate, LegalTemplate> = {
+  type: LEGAL_TEMPLATE_TYPE,
+  parse: parseNewLegalTemplate,
+  toStored: toStoredLegalTemplate,
+  fromStored: fromStoredLegalTemplate,
+  invalidError: 'Invalid legal template',
+};
