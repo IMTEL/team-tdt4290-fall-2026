@@ -7,6 +7,7 @@ import {
   type NewMessageFeedback,
 } from '@/domain/messageFeedback';
 import { isObserverFeedback, type ObserverFeedback } from '@/domain/observerFeedback';
+import { withBasePath } from '@/lib/basePath';
 
 const NETWORK_ERROR = 'Fikk ikke kontakt med serveren. Sjekk nettverket og prøv igjen.';
 
@@ -50,7 +51,7 @@ export async function rateReply(
   const fallback = 'Kunne ikke lagre vurderingen. Prøv igjen.';
   let res: Response;
   try {
-    res = await fetch(`/api/agents/${encodeURIComponent(agentId)}/feedback`, {
+    res = await fetch(withBasePath(`/api/agents/${encodeURIComponent(agentId)}/feedback`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -100,7 +101,7 @@ export async function requestObserverFeedback(
   const fallback = 'Kunne ikke lage en tilbakemelding. Prøv igjen.';
   let res: Response;
   try {
-    res = await fetch('/api/test-chat/observer', {
+    res = await fetch(withBasePath('/api/test-chat/observer'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       // The observer only needs role and content, not our UI ids.

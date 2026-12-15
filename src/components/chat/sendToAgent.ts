@@ -1,4 +1,5 @@
 import type { ChatMessage } from './types';
+import { withBasePath } from '@/lib/basePath';
 
 const GENERIC_ERROR = 'Noe gikk galt. Prøv igjen.';
 
@@ -29,7 +30,7 @@ export async function sendToAgent(
 ): Promise<string> {
   let res: Response;
   try {
-    res = await fetch(`/api/agents/${encodeURIComponent(agentId)}/chat`, {
+    res = await fetch(withBasePath(`/api/agents/${encodeURIComponent(agentId)}/chat`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       // RAGdoll only needs role and content, not our UI ids.

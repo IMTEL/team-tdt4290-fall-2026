@@ -1,6 +1,7 @@
 import type { AdvancedSettings } from '@/domain/advancedSettings';
 import type { AnswerSources, Answers } from '@/domain/agentTypes/types';
 import type { Agent } from '@/lib/types';
+import { withBasePath } from '@/lib/basePath';
 
 const GENERIC_ERROR = 'Noe gikk galt. Prøv igjen.';
 
@@ -48,7 +49,7 @@ function isOptionalText(value: unknown): boolean {
 export async function fetchAgents(): Promise<Agent[]> {
   let res: Response;
   try {
-    res = await fetch('/api/agents', { cache: 'no-store' });
+    res = await fetch(withBasePath('/api/agents'), { cache: 'no-store' });
   } catch (cause) {
     throw new Error(GENERIC_ERROR, { cause });
   }

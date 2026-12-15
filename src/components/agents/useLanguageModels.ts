@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { DEFAULT_MODEL } from '@/domain/advancedSettings';
+import { withBasePath } from '@/lib/basePath';
 
 export type LanguageModels = {
   /** The models the counsellor can choose, always with the default and `currentModel`. */
@@ -43,7 +44,7 @@ export function useLanguageModels(currentModel: string = DEFAULT_MODEL): Languag
 }
 
 async function fetchModels(): Promise<string[]> {
-  const res = await fetch('/api/models', { cache: 'no-store' });
+  const res = await fetch(withBasePath('/api/models'), { cache: 'no-store' });
   if (!res.ok) throw new Error(`Could not load the language models: ${res.status}`);
 
   const data = await res.json().catch(() => null);

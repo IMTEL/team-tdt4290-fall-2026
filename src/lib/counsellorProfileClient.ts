@@ -8,6 +8,7 @@ import {
   settingsWithProfile,
   type CounsellorProfile,
 } from '@/domain/counsellorProfile';
+import { withBasePath } from '@/lib/basePath';
 
 const listeners = new Set<(profile: CounsellorProfile) => void>();
 
@@ -21,10 +22,10 @@ export function publishCounsellorProfile(profile: CounsellorProfile) {
  * updates the open views. Throws Error with a Norwegian message.
  */
 export async function saveCounsellorProfile(profile: CounsellorProfile): Promise<void> {
-  const current = await fetch('/api/user-settings')
+  const current = await fetch(withBasePath('/api/user-settings'))
     .then((res) => (res.ok ? res.json() : null))
     .catch(() => null);
-  const res = await fetch('/api/user-settings', {
+  const res = await fetch(withBasePath('/api/user-settings'), {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ settings: settingsWithProfile(current?.settings, profile) }),
@@ -46,7 +47,7 @@ export function useCounsellorProfile(): {
   useEffect(() => {
     if (status !== 'authenticated') return;
     let cancelled = false;
-    fetch('/api/user-settings')
+    fetch(withBasePath('/api/user-settings'))
       .then((res) => (res.ok ? res.json() : null))
       .then((body) => {
         if (!cancelled) setSaved(profileFromSettings(body?.settings, { name, email }));
