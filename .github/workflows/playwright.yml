@@ -21,7 +21,7 @@ concurrency:
 jobs:
   test:
     # One job per browser, running side by side, so each job only installs and runs one browser.
-    name: End-to-end tests (${{ matrix.project }})
+    name: End-to-end tests (${{ matrix.project }}${{ matrix.base-path && format(', under {0}', matrix.base-path) || '' }})
     timeout-minutes: 20
     runs-on: ubuntu-latest
     strategy:
@@ -29,6 +29,12 @@ jobs:
       fail-fast: false
       matrix:
         project: [chromium, firefox, webkit]
+        base-path: ['']
+        include:
+          # Once more in Chromium, built under /kfi as on iplvr.it.ntnu.no: a request that
+          # forgets the base path only fails there (e2e/support/test.ts).
+          - project: chromium
+            base-path: /kfi
 
     steps:
       - uses: actions/checkout@v7
@@ -47,12 +53,14 @@ jobs:
 
       # All three browsers here, one per job; locally, npm run test:e2e runs only Chromium.
       - name: Run Playwright tests
+        env:
+          E2E_BASE_PATH: ${{ matrix.base-path }}
         run: npx playwright test --project=${{ matrix.project }}
 
       - name: Upload the report
         uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report-${{ matrix.project }}
+          name: playwright-report-${{ matrix.project }}${{ matrix.base-path && '-kfi' || '' }}
           path: playwright-report/
           retention-days: 30

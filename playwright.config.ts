@@ -6,6 +6,9 @@ import { defineConfig, devices } from '@playwright/test';
 const APP_PORT = 3100;
 const MOCK_PORT = 8181;
 const appUrl = `http://localhost:${APP_PORT}`;
+// E2E_BASE_PATH=/kfi builds and tests the app under /kfi, as on iplvr.it.ntnu.no. The specs keep
+// using the app's own paths: e2e/support/test.ts adds the base path.
+const BASE_PATH = (process.env.E2E_BASE_PATH ?? '').replace(/\/+$/, '');
 const mockUrl = `http://localhost:${MOCK_PORT}`;
 
 export default defineConfig({
@@ -43,7 +46,7 @@ export default defineConfig({
     {
       // A production build, because a second `next dev` can't run next to yours.
       command: `npm run build && npx next start -p ${APP_PORT}`,
-      url: appUrl,
+      url: `${appUrl}${BASE_PATH}`,
       timeout: 300_000,
       reuseExistingServer: !process.env.CI,
       // These win over .env, so the app talks to the mock, never to a real backend.
@@ -52,7 +55,8 @@ export default defineConfig({
         RAGDOLL_API_URL: mockUrl,
         RAGDOLL_OBSERVER_AGENT_ID: 'mock-observer',
         RAGDOLL_OBSERVER_ACCESS_KEY: 'mock-access-key',
-        NEXTAUTH_URL: appUrl,
+        NEXTAUTH_URL: `${appUrl}${BASE_PATH}/api/auth`,
+        NEXT_PUBLIC_BASE_PATH: BASE_PATH,
         NEXTAUTH_SECRET: 'e2e-only-secret-not-used-anywhere-else',
         KEYCLOAK_CLIENT_ID: 'ragdoll-config',
         KEYCLOAK_CLIENT_SECRET: 'mock-client-secret',

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/test';
 
 // The real server sends the headers from src/lib/securityHeaders.ts (OWASP WSTG-CONF-07,
 // WSTG-CLNT-09, WSTG-CONF-12 and WSTG-CONF-14), on pages and on API routes alike.
