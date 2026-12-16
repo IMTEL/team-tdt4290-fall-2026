@@ -19,6 +19,9 @@ export function underBasePath(url: string): string {
   if (url === BASE_PATH || url.startsWith(`${BASE_PATH}/`) || url.startsWith(`${BASE_PATH}?`)) {
     return url;
   }
+  // '/' is '/kfi', not '/kfi/': Next answers that with a redirect to '/kfi'.
+  if (url === '/' || url.startsWith('/?') || url.startsWith('/#'))
+    return `${BASE_PATH}${url.slice(1)}`;
   return `${BASE_PATH}${url}`;
 }
 
