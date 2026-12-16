@@ -1,4 +1,4 @@
-import { test, expect } from './support/test';
+import { test, expect, underBasePath } from './support/test';
 
 import { logIn } from './support/auth';
 import { createProfile } from './support/data';
@@ -12,7 +12,7 @@ test('a counsellor can create and delete a job seeker template', async ({ page }
   await page.getByRole('textbox', { name: 'Språk', exact: true }).fill('Norsk B1, Arabisk');
   await page.getByRole('button', { name: 'Lagre mal', exact: true }).click();
 
-  await expect(page).toHaveURL('/templates');
+  await expect(page).toHaveURL(underBasePath('/templates'));
   await expect(page.getByText('Jobbsøkermal laget', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Profil A', exact: true })).toBeVisible();
 
@@ -34,7 +34,7 @@ test('a job seeker template shows its age, experience and what to practise', asy
   await page.getByRole('textbox', { name: 'Annet', exact: true }).fill('Håndtrykk');
   await page.getByRole('button', { name: 'Lagre mal', exact: true }).click();
 
-  await expect(page).toHaveURL('/templates');
+  await expect(page).toHaveURL(underBasePath('/templates'));
   await expect(page.getByText('Jobbsøkermal laget', { exact: true })).toBeVisible();
   await expect(page.getByText('25–29 år · Noe (1–5 år)')).toBeVisible();
 
@@ -73,7 +73,7 @@ test('a job seeker template can be edited', async ({ page }) => {
   await page.getByRole('option', { name: '30–39 år', exact: true }).click();
   await page.getByRole('button', { name: 'Lagre endringene', exact: true }).click();
 
-  await expect(page).toHaveURL('/templates');
+  await expect(page).toHaveURL(underBasePath('/templates'));
   await expect(page.getByText('Jobbsøkermal lagret', { exact: true })).toBeVisible();
   await expect(page.getByText('30–39 år')).toBeVisible();
 });

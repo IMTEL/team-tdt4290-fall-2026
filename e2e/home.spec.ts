@@ -1,4 +1,4 @@
-import { test, expect } from './support/test';
+import { test, expect, HOME_URL } from './support/test';
 
 import { logIn } from './support/auth';
 
@@ -17,7 +17,7 @@ test('the navbar links to every page and marks the one that is open', async ({ p
   const pages = [
     { link: 'Agenter', url: /\/browse-agents$/, heading: 'Agenter' },
     { link: 'Maler', url: /\/templates$/, heading: 'Maler' },
-    { link: 'Hjem', url: /\/$/, heading: 'Lag AI-intervjuere for jobbsøkere' },
+    { link: 'Hjem', url: HOME_URL, heading: 'Lag AI-intervjuere for jobbsøkere' },
   ];
   for (const { link, url, heading } of pages) {
     await nav.getByRole('link', { name: link, exact: true }).click();

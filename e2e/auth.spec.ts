@@ -1,4 +1,4 @@
-import { test, expect } from './support/test';
+import { test, expect, HOME_URL } from './support/test';
 
 import { logIn } from './support/auth';
 
@@ -53,7 +53,7 @@ test('a logged-in user who opens the login page is sent to the start page', asyn
 
   await page.goto('/login');
 
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(HOME_URL);
 });
 
 test('logging out ends the session', async ({ page }) => {
