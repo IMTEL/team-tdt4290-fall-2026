@@ -2,12 +2,13 @@ import { ChatError } from '@/components/chat/sendToAgent';
 import type { AgentTemplate } from '@/data/templates';
 import type { AdvancedSettings } from '@/domain/advancedSettings';
 import type { AgentTypeDefinition, AnswerSources, Answers } from '@/domain/agentTypes/types';
+import { withBasePath } from '@/lib/basePath';
 
 const GENERIC_ERROR = 'Noe gikk galt. Prøv igjen.';
 
 async function postJson(url: string, body: unknown): Promise<Response> {
   try {
-    return await fetch(url, {
+    return await fetch(withBasePath(url), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -85,7 +86,7 @@ export async function fetchSavedTemplates(
   signal?: AbortSignal,
 ): Promise<AgentTemplate[]> {
   const url = `/api/templates?agentType=${encodeURIComponent(agentType)}`;
-  const res = await fetch(url, { cache: 'no-store', signal });
+  const res = await fetch(withBasePath(url), { cache: 'no-store', signal });
   if (!res.ok) throw new Error(`Could not load templates: ${res.status}`);
 
   const data = await res.json().catch(() => null);
