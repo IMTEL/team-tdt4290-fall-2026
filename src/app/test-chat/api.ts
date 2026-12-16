@@ -81,7 +81,7 @@ export async function undoRating(agentId: string, feedbackId: string): Promise<v
   const path = `/api/agents/${encodeURIComponent(agentId)}/feedback/${encodeURIComponent(feedbackId)}`;
   let res: Response;
   try {
-    res = await fetch(path, { method: 'DELETE' });
+    res = await fetch(withBasePath(path), { method: 'DELETE' });
   } catch (cause) {
     throw new Error(NETWORK_ERROR, { cause });
   }

@@ -1,4 +1,5 @@
 import type { LegalTemplate, NewLegalTemplate } from '@/domain/legalTemplate';
+import { withBasePath } from '@/lib/basePath';
 
 const GENERIC_ERROR = 'Noe gikk galt. Prøv igjen.';
 
@@ -14,7 +15,7 @@ function errorMessage(status: number): string {
 /** Calls one of our legal template routes. Throws Error with a Norwegian message if it can't. */
 async function send(url: string, init?: RequestInit): Promise<Response> {
   try {
-    return await fetch(url, init);
+    return await fetch(withBasePath(url), init);
   } catch (cause) {
     throw new Error('Fikk ikke kontakt med serveren. Sjekk nettverket og prøv igjen.', { cause });
   }
