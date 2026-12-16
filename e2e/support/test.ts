@@ -9,9 +9,17 @@ export type { Page } from '@playwright/test';
  */
 export const BASE_PATH = (process.env.E2E_BASE_PATH ?? '').replace(/\/+$/, '');
 
-/** '/browse-agents' -> '/kfi/browse-agents'. Full URLs and relative paths are left alone. */
+/**
+ * '/browse-agents' -> '/kfi/browse-agents'. Full URLs, relative paths and paths already under the
+ * base path are left alone, so applying it twice is harmless (Playwright's request.post() calls
+ * request.fetch(), and both are wrapped).
+ */
 export function underBasePath(url: string): string {
-  return BASE_PATH && url.startsWith('/') && !url.startsWith('//') ? `${BASE_PATH}${url}` : url;
+  if (!BASE_PATH || !url.startsWith('/') || url.startsWith('//')) return url;
+  if (url === BASE_PATH || url.startsWith(`${BASE_PATH}/`) || url.startsWith(`${BASE_PATH}?`)) {
+    return url;
+  }
+  return `${BASE_PATH}${url}`;
 }
 
 const REQUEST_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'fetch'] as const;
